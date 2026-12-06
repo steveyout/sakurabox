@@ -1,0 +1,471 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Play,
+  Search,
+  Sparkles,
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { useLibrary } from "@/context/LibraryContext";
+import { SakuraPlayer } from "@/components/player/SakuraPlayer";
+import { SourceSelector } from "@/components/watch/SourceSelector";
+import { getAltTitle, getBestCover, getDisplayTitle } from "@/lib/utils";
+import type {
+  AnimeDetail,
+  AnimeProviderMeta,
+  SkipSegment,
+  StreamScrapeResponse,
+  StreamSource,
+  StreamSubtitle,
+} from "@/types/anime";
+
+interface WatchClientProps {
+  anime: AnimeDetail;
+  episode: number;
+}
+
+export function WatchClient({ anime, episode }: WatchClientProps) {
+  const router = useRouter();
+  const { authenticated, getEntryForMedia, syncMediaEntry } = useAuth();
+  const {
+    continueWatching,
+    prefs,
+    updatePrefs,
+    upsertContinueWatching,
+    markEpisodeWatched,
+    isEpisodeWatched,
+  } = useLibrary();
+
+  const [audio, setAudio] = useState<"sub" | "dub">(prefs.audio);
+  const [selectedProvider, setSelectedProvider] = useState<string>(prefs.provider);
+  const [providers, setProviders] = useState<AnimeProviderMeta[]>([]);
+  const [sources, setSources] = useState<StreamSource[]>([]);
+  const [subtitles, setSubtitles] = useState<StreamSubtitle[]>([]);
+  const [skipSegments, setSkipSegments] = useState<SkipSegment[]>([]);
+  const [activeSourceIndex, setActiveSourceIndex] = useState(0);
+  const [loadingStream, setLoadingStream] = useState(true);
+  const [streamError, setStreamError] = useState<string | null>(null);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const [streamMeta, setStreamMeta] = useState<{
+    providerName?: string;
+    cached?: boolean;
+    duration?: string;
+  }>({});
+  const [theaterMode, setTheaterMode] = useState(false);
+  const [epFilter, setEpFilter] = useState("");
+  const syncedAniListRef = useRef(false);
+
+  const title = getDisplayTitle(anime.title);
+  const altTitle = getAltTitle(anime.title);
+  const cover = getBestCover(anime);
+
+  const totalEpisodes = useMemo(() => {
+    if (anime.episodes && anime.episodes > 0) return anime.episodes;
+    if (anime.nextAiringEpisode?.episode && anime.nextAiringEpisode.episode > 1) {
+      return anime.nextAiringEpisode.episode - 1;
+    }
+    if (anime.streamingEpisodes?.length) return anime.streamingEpisodes.length;
+    return Math.max(12, episode);
+  }, [anime, episode]);
+
+  const savedEntry = continueWatching.find(
+    (c) => c.anilistId === anime.id && c.episode === episode
+  );
+
+  // Fetch available anime providers
+  useEffect(() => {
+    fetch("/api/providers")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data?.providers)) {
+          setProviders(data.providers);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    syncedAniListRef.current = false;
+
+    const params = new URLSearchParams({
+      anilistId: String(anime.id),
+      ep: String(episode),
+      audio,
+      title,
+    });
+    if (altTitle) params.set("altTitle", altTitle);
+    if (anime.idMal) params.set("malId", String(anime.idMal));
+    if (selectedProvider) params.set("provider", selectedProvider);
+    if (refreshCount > 0) params.set("refresh", "true");
+
+    void Promise.resolve().then(async () => {
+      if (cancelled) return;
+      setLoadingStream(true);
+      setStreamError(null);
+      try {
+        const res = await fetch(`/api/stream?${params.toString()}`, {
+          cache: "no-store",
+        });
+        const data: StreamScrapeResponse = await res.json();
+        if (cancelled) return;
+
+        if (
+          Array.isArray(data.available_providers) &&
+          data.available_providers.length > 0
+        ) {
+          setProviders(data.available_providers);
+        }
+
+        if (!res.ok || !data.success || !data.sources?.length) {
+          setSources([]);
+          setSubtitles([]);
+          setStreamError(data.error || "No streams found for this episode.");
+          return;
+        }
+
+        setSources(data.sources);
+        setSubtitles(
+          data.subtitles?.length ? data.subtitles : data.captions || []
+        );
+        setActiveSourceIndex(0);
+        setStreamMeta({
+          providerName: data.providerLabel || data.providerName || data.provider,
+          cached: data.cached,
+          duration: data.duration,
+        });
+      } catch (err) {
+        if (cancelled) return;
+        setSources([]);
+        setSubtitles([]);
+        setStreamError(
+          err instanceof Error ? err.message : "Failed to load video stream."
+        );
+      } finally {
+        if (!cancelled) setLoadingStream(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [anime.id, anime.idMal, episode, audio, title, altTitle, selectedProvider, refreshCount]);
+
+  // Fetch IntroDB / AniSkip skip segments for this episode
+  useEffect(() => {
+    let cancelled = false;
+    const params = new URLSearchParams({
+      anilistId: String(anime.id),
+      ep: String(episode),
+    });
+    if (anime.idMal) params.set("malId", String(anime.idMal));
+
+    fetch(`/api/skip?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.segments)) {
+          setSkipSegments(data.segments);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSkipSegments([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [anime.id, anime.idMal, episode]);
+
+  const handleStreamFailure = useCallback(() => {
+    if (activeSourceIndex + 1 < sources.length) {
+      setActiveSourceIndex((prev) => prev + 1);
+    } else {
+      setStreamError("Playback failed on this mirror. Please choose another server.");
+    }
+  }, [activeSourceIndex, sources.length]);
+
+  const handleProgress = useCallback(
+    (currentTime: number, duration: number) => {
+      upsertContinueWatching({
+        anilistId: anime.id,
+        title,
+        coverImage: cover,
+        bannerImage: anime.bannerImage,
+        episode,
+        totalEpisodes: anime.episodes,
+        timestamp: currentTime,
+        duration,
+        audio,
+        updatedAt: Date.now(),
+      });
+
+      if (duration > 0 && currentTime / duration >= 0.8) {
+        markEpisodeWatched(anime.id, episode);
+        if (
+          authenticated &&
+          prefs.anilistAutoSync &&
+          !syncedAniListRef.current
+        ) {
+          const existing = getEntryForMedia(anime.id);
+          if (!existing || existing.progress < episode) {
+            syncedAniListRef.current = true;
+            void syncMediaEntry({
+              mediaId: anime.id,
+              progress: episode,
+              status:
+                anime.episodes && episode >= anime.episodes
+                  ? "COMPLETED"
+                  : "CURRENT",
+            });
+          }
+        }
+      }
+    },
+    [
+      upsertContinueWatching,
+      anime,
+      title,
+      cover,
+      episode,
+      audio,
+      markEpisodeWatched,
+      authenticated,
+      prefs.anilistAutoSync,
+      getEntryForMedia,
+      syncMediaEntry,
+    ]
+  );
+
+  const hasPrevEpisode = episode > 1;
+  const hasNextEpisode = episode < totalEpisodes;
+
+  const goToEpisode = useCallback(
+    (epNum: number) => {
+      router.push(`/watch/${anime.id}/${epNum}`);
+    },
+    [router, anime.id]
+  );
+
+  const episodeList = useMemo(() => {
+    const q = epFilter.trim().toLowerCase();
+    const arr: number[] = [];
+    for (let i = 1; i <= totalEpisodes; i += 1) {
+      const metaTitle = anime.streamingEpisodes?.[i - 1]?.title?.toLowerCase() || "";
+      if (!q || String(i).includes(q) || metaTitle.includes(q)) {
+        arr.push(i);
+      }
+    }
+    return arr;
+  }, [totalEpisodes, epFilter, anime.streamingEpisodes]);
+
+  return (
+    <div className="mx-auto max-w-[1540px] px-3 sm:px-6 pt-22 sm:pt-26 space-y-6">
+      {/* Top Breadcrumb Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            href={`/anime/${anime.id}`}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl glass-pill text-xs sm:text-sm font-medium text-slate-200 hover:text-white shrink-0"
+          >
+            <ArrowLeft className="h-4 w-4 text-[#ff6b9d]" />
+            Details
+          </Link>
+          <div className="min-w-0">
+            <h1 className="font-display text-base sm:text-xl font-bold text-white truncate">
+              {title}
+            </h1>
+            <p className="text-xs text-slate-400">
+              Episode {episode} {totalEpisodes ? `of ${totalEpisodes}` : ""}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={!hasPrevEpisode}
+            onClick={() => goToEpisode(episode - 1)}
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl glass-pill text-xs font-medium text-slate-200 hover:text-white disabled:opacity-40 cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Prev
+          </button>
+          <button
+            type="button"
+            disabled={!hasNextEpisode}
+            onClick={() => goToEpisode(episode + 1)}
+            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl glass-pill text-xs font-medium text-slate-200 hover:text-white disabled:opacity-40 cursor-pointer"
+          >
+            Next
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Main Theater / Split Grid */}
+      <div
+        className={`grid gap-6 ${
+          theaterMode ? "grid-cols-1" : "grid-cols-1 xl:grid-cols-[1fr_340px]"
+        }`}
+      >
+        <div className="space-y-4 min-w-0">
+          <SakuraPlayer
+            sources={sources}
+            activeSourceIndex={activeSourceIndex}
+            onSelectSource={setActiveSourceIndex}
+            subtitles={subtitles}
+            skipSegments={skipSegments}
+            autoSkipIntro={prefs.autoSkipIntro}
+            poster={anime.bannerImage || cover}
+            accentColor={anime.coverImage?.color}
+            title={title}
+            episode={episode}
+            hasNextEpisode={hasNextEpisode}
+            onNextEpisode={() => goToEpisode(episode + 1)}
+            hasPrevEpisode={hasPrevEpisode}
+            onPrevEpisode={() => goToEpisode(episode - 1)}
+            initialTime={savedEntry?.timestamp || 0}
+            ambientMode={prefs.ambientMode}
+            onToggleAmbient={() => updatePrefs({ ambientMode: !prefs.ambientMode })}
+            theaterMode={theaterMode}
+            onToggleTheater={() => setTheaterMode((t) => !t)}
+            autoPlay={prefs.autoPlay}
+            autoNext={prefs.autoNext}
+            subtitleSize={prefs.subtitleSize}
+            onChangeSubtitleSize={(subtitleSize) => updatePrefs({ subtitleSize })}
+            onProgress={handleProgress}
+            onStreamFailure={handleStreamFailure}
+            loadingStream={loadingStream}
+            streamError={streamError}
+          />
+
+          <SourceSelector
+            audio={audio}
+            onChangeAudio={(nextAudio) => {
+              setAudio(nextAudio);
+              updatePrefs({ audio: nextAudio });
+            }}
+            providers={providers}
+            selectedProvider={selectedProvider}
+            onSelectProvider={(providerId) => {
+              setSelectedProvider(providerId);
+              updatePrefs({ provider: providerId });
+            }}
+            sources={sources}
+            activeSourceIndex={activeSourceIndex}
+            onSelectSource={setActiveSourceIndex}
+            onRefreshStream={() => setRefreshCount((c) => c + 1)}
+            loading={loadingStream}
+            activeProviderName={streamMeta.providerName}
+            cached={streamMeta.cached}
+            duration={streamMeta.duration}
+          />
+
+          {/* Player Preferences Strip */}
+          <div className="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={prefs.autoNext}
+                  onChange={(e) => updatePrefs({ autoNext: e.target.checked })}
+                  className="accent-[#ff6b9d]"
+                />
+                Auto-Next Episode
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={prefs.autoSkipIntro}
+                  onChange={(e) => updatePrefs({ autoSkipIntro: e.target.checked })}
+                  className="accent-[#ff6b9d]"
+                />
+                Auto-Skip Intro
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={prefs.ambientMode}
+                  onChange={(e) => updatePrefs({ ambientMode: e.target.checked })}
+                  className="accent-[#ff6b9d]"
+                />
+                <Sparkles className="h-3.5 w-3.5 text-[#ff6b9d]" />
+                Ambient Cinema Glow
+              </label>
+            </div>
+            <span className="text-slate-400">
+              Press <kbd className="px-1.5 py-0.5 rounded bg-white/10 font-mono text-[#ff6b9d]">?</kbd> for keyboard shortcuts
+            </span>
+          </div>
+        </div>
+
+        {/* Episode Sidebar */}
+        <aside className="glass-panel rounded-3xl p-4 flex flex-col max-h-[680px]">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="font-display text-base font-bold text-white">
+              Episodes ({totalEpisodes})
+            </h2>
+            <span className="text-[11px] text-slate-400">
+              Ep {episode} active
+            </span>
+          </div>
+
+          <div className="relative mb-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#ff6b9d]" />
+            <input
+              type="search"
+              value={epFilter}
+              onChange={(e) => setEpFilter(e.target.value)}
+              placeholder="Jump to episode..."
+              aria-label="Filter episodes"
+              className="w-full pl-8 pr-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder:text-slate-400 focus:border-[#ff6b9d]/50 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex-1 overflow-y-auto sakura-scroll space-y-1.5 pr-1">
+            {episodeList.map((epNum) => {
+              const active = epNum === episode;
+              const watched = isEpisodeWatched(anime.id, epNum);
+              const streamEp = anime.streamingEpisodes?.[epNum - 1];
+              return (
+                <Link
+                  key={epNum}
+                  href={`/watch/${anime.id}/${epNum}`}
+                  className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl border transition-all ${
+                    active
+                      ? "bg-gradient-to-r from-[#ff6b9d]/25 to-[#a78bfa]/20 border-[#ff6b9d]/50 text-white"
+                      : watched
+                      ? "bg-white/[0.03] border-white/[0.06] text-slate-400 hover:text-white hover:bg-white/[0.07]"
+                      : "bg-white/[0.04] border-white/[0.08] text-slate-200 hover:border-[#ff6b9d]/40 hover:bg-white/[0.08]"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold truncate">
+                      Episode {epNum}
+                    </p>
+                    {streamEp?.title && (
+                      <p className="text-[11px] text-slate-400 truncate">
+                        {streamEp.title.replace(/^Episode\s*\d+\s*[-:]?\s*/i, "")}
+                      </p>
+                    )}
+                  </div>
+                  <Play
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      active ? "text-[#ff6b9d] fill-[#ff6b9d]" : "text-slate-400"
+                    }`}
+                  />
+                </Link>
+              );
+            })}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

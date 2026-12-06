@@ -1,0 +1,31 @@
+<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="petal" x1="12" y1="6" x2="52" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff85b3"/>
+      <stop offset="55%" stop-color="#ff6b9d"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <radialGradient id="core" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(32 32) rotate(90) scale(13)">
+      <stop offset="0%" stop-color="#1b1830"/>
+      <stop offset="100%" stop-color="#080812"/>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="#0b0c16" stroke="url(#petal)" stroke-opacity="0.55" stroke-width="1.5"/>
+  <g transform="rotate(0 32 32)">
+    <path d="M 32 25 C 23 19, 22 9.5, 28 6.5 L 32 10.5 L 36 6.5 C 42 9.5, 41 19, 32 25 Z" fill="url(#petal)"/>
+  </g>
+  <g transform="rotate(72 32 32)">
+    <path d="M 32 25 C 23 19, 22 9.5, 28 6.5 L 32 10.5 L 36 6.5 C 42 9.5, 41 19, 32 25 Z" fill="url(#petal)"/>
+  </g>
+  <g transform="rotate(144 32 32)">
+    <path d="M 32 25 C 23 19, 22 9.5, 28 6.5 L 32 10.5 L 36 6.5 C 42 9.5, 41 19, 32 25 Z" fill="url(#petal)"/>
+  </g>
+  <g transform="rotate(216 32 32)">
+    <path d="M 32 25 C 23 19, 22 9.5, 28 6.5 L 32 10.5 L 36 6.5 C 42 9.5, 41 19, 32 25 Z" fill="url(#petal)"/>
+  </g>
+  <g transform="rotate(288 32 32)">
+    <path d="M 32 25 C 23 19, 22 9.5, 28 6.5 L 32 10.5 L 36 6.5 C 42 9.5, 41 19, 32 25 Z" fill="url(#petal)"/>
+  </g>
+  <circle cx="32" cy="32" r="10.2" fill="url(#core)" stroke="#ff85b3" stroke-opacity="0.7" stroke-width="1.25"/>
+  <path d="M 29.4 27.6 L 37.2 32 L 29.4 36.4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>

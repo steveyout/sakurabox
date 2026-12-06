@@ -1,0 +1,77 @@
+import React, { Suspense } from "react";
+import type { Metadata } from "next";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import "./globals.css";
+import { AppProviders } from "@/components/providers/AppProviders";
+import { Navbar } from "@/components/layout/Navbar";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { Footer } from "@/components/layout/Footer";
+import { SearchModal } from "@/components/search/SearchModal";
+import { NavigationProgress } from "@/components/layout/NavigationProgress";
+import { BackToTop } from "@/components/layout/BackToTop";
+import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
+import { DevToolsGuard } from "@/components/security/DevToolsGuard";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+});
+
+export const metadata: Metadata = {
+  title: "SakuraBox — Watch Anime Online",
+  description:
+    "Stream trending, seasonal, and classic anime online in HD with Sub & Dub, episode tracking, and weekly airing schedules.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${inter.variable} ${jakarta.variable} h-full antialiased`}
+    >
+      <head>
+        <meta name="color-scheme" content="light dark" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{var m=document.querySelector(\'meta[name="color-scheme"]\');if(m){m.content=localStorage.getItem("color-scheme")||"light dark";}}catch(e){}',
+          }}
+        />
+      </head>
+      <body className="min-h-full flex flex-col selection:bg-[#ff6b9d]/30">
+        {/* Ambient Sakura & Lavender Background Orbs */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+        >
+          <div className="ambient-orb-a absolute -top-40 -left-32 h-[520px] w-[520px] rounded-full bg-[#ff6b9d]/12 blur-[130px]" />
+          <div className="ambient-orb-b absolute top-1/3 -right-40 h-[560px] w-[560px] rounded-full bg-[#a78bfa]/12 blur-[140px]" />
+          <div className="ambient-orb-a absolute -bottom-48 left-1/3 h-[460px] w-[460px] rounded-full bg-[#38bdf8]/8 blur-[130px]" />
+        </div>
+
+        <AppProviders>
+          <Suspense fallback={null}>
+            <GoogleAnalytics />
+            <NavigationProgress />
+          </Suspense>
+          <Navbar />
+          <main className="flex-1 w-full pb-24 md:pb-12">{children}</main>
+          <Footer />
+          <MobileBottomNav />
+          <BackToTop />
+          <SearchModal />
+          <DevToolsGuard />
+        </AppProviders>
+      </body>
+    </html>
+  );
+}
