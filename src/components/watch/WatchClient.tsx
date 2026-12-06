@@ -7,7 +7,10 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Play,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  LayoutGrid,
   Search,
   Sparkles,
 } from "lucide-react";
@@ -15,10 +18,16 @@ import { useAuth } from "@/context/AuthContext";
 import { useLibrary } from "@/context/LibraryContext";
 import { SakuraPlayer } from "@/components/player/SakuraPlayer";
 import { SourceSelector } from "@/components/watch/SourceSelector";
-import { getAltTitle, getBestCover, getDisplayTitle } from "@/lib/utils";
+import { EpisodeCard } from "@/components/anime/EpisodeCard";
+import {
+  getAltTitle,
+  getBestCover,
+  getDisplayTitle,
+} from "@/lib/utils";
 import type {
   AnimeDetail,
   AnimeProviderMeta,
+  EpisodeMeta,
   SkipSegment,
   StreamScrapeResponse,
   StreamSource,
@@ -59,6 +68,12 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
   }>({});
   const [theaterMode, setTheaterMode] = useState(false);
   const [epFilter, setEpFilter] = useState("");
+  const [episodeMap, setEpisodeMap] = useState<Record<number, EpisodeMeta>>({});
+  const [epViewMode, setEpViewMode] = useState<"detailed" | "compact">("detailed");
+  const [hideSpoilers, setHideSpoilers] = useState(false);
+  const [selectedChunk, setSelectedChunk] = useState(() =>
+    Math.floor((episode - 1) / 50)
+  );
   const syncedAniListRef = useRef(false);
 
   const title = getDisplayTitle(anime.title);
@@ -182,6 +197,23 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     };
   }, [anime.id, anime.idMal, episode]);
 
+  // Fetch rich episode metadata (titles, thumbnails, synopses, air dates)
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/episodes?anilistId=${anime.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.episodes) {
+          setEpisodeMap(data.episodes);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [anime.id]);
+
   const handleStreamFailure = useCallback(() => {
     if (activeSourceIndex + 1 < sources.length) {
       setActiveSourceIndex((prev) => prev + 1);
@@ -252,17 +284,43 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     [router, anime.id]
   );
 
+  const epChunks = useMemo(() => {
+    const out: Array<{ start: number; end: number; label: string }> = [];
+    for (let s = 1; s <= totalEpisodes; s += 50) {
+      const e = Math.min(totalEpisodes, s + 49);
+      out.push({ start: s, end: e, label: `${s} - ${e}` });
+    }
+    return out;
+  }, [totalEpisodes]);
+
+  const activeChunk = epChunks[selectedChunk] || epChunks[0];
+
   const episodeList = useMemo(() => {
     const q = epFilter.trim().toLowerCase();
     const arr: number[] = [];
-    for (let i = 1; i <= totalEpisodes; i += 1) {
-      const metaTitle = anime.streamingEpisodes?.[i - 1]?.title?.toLowerCase() || "";
-      if (!q || String(i).includes(q) || metaTitle.includes(q)) {
-        arr.push(i);
+    if (q) {
+      for (let i = 1; i <= totalEpisodes; i += 1) {
+        const epMeta = episodeMap[i];
+        const streamTitle = anime.streamingEpisodes?.[i - 1]?.title?.toLowerCase() || "";
+        const apiTitle = epMeta?.title?.toLowerCase() || "";
+        if (
+          String(i).includes(q) ||
+          streamTitle.includes(q) ||
+          apiTitle.includes(q)
+        ) {
+          arr.push(i);
+        }
       }
+      return arr.slice(0, 100);
+    }
+
+    const start = activeChunk?.start || 1;
+    const end = activeChunk?.end || totalEpisodes;
+    for (let i = start; i <= end; i += 1) {
+      arr.push(i);
     }
     return arr;
-  }, [totalEpisodes, epFilter, anime.streamingEpisodes]);
+  }, [totalEpisodes, epFilter, anime.streamingEpisodes, episodeMap, activeChunk]);
 
   return (
     <div className="mx-auto max-w-[1540px] px-3 sm:px-6 pt-22 sm:pt-26 space-y-6">
@@ -311,7 +369,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
       {/* Main Theater / Split Grid */}
       <div
         className={`grid gap-6 ${
-          theaterMode ? "grid-cols-1" : "grid-cols-1 xl:grid-cols-[1fr_340px]"
+          theaterMode ? "grid-cols-1" : "grid-cols-1 xl:grid-cols-[1fr_410px]"
         }`}
       >
         <div className="space-y-4 min-w-0">
@@ -406,64 +464,110 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
         </div>
 
         {/* Episode Sidebar */}
-        <aside className="glass-panel rounded-3xl p-4 flex flex-col max-h-[680px]">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="font-display text-base font-bold text-white">
-              Episodes ({totalEpisodes})
-            </h2>
-            <span className="text-[11px] text-slate-400">
-              Ep {episode} active
-            </span>
+        <aside className="glass-panel rounded-3xl p-3.5 sm:p-4 flex flex-col max-h-[720px]">
+          {/* Miruro-style Episode Toolbar */}
+          <div className="flex items-center gap-2 mb-3">
+            <select
+              aria-label="Episode range"
+              value={selectedChunk}
+              onChange={(e) => setSelectedChunk(Number(e.target.value))}
+              className="px-2.5 py-2 rounded-xl bg-[#101120] border border-white/10 text-xs font-medium text-slate-100 focus:border-[#ff6b9d]/50 focus:outline-none shrink-0 cursor-pointer"
+            >
+              {epChunks.map((chunk, idx) => (
+                <option key={chunk.label} value={idx}>
+                  {chunk.label}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#ff6b9d]" />
+              <input
+                type="search"
+                value={epFilter}
+                onChange={(e) => setEpFilter(e.target.value)}
+                placeholder="Filter episodes..."
+                aria-label="Filter episodes"
+                className="w-full pl-8 pr-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder:text-slate-400 focus:border-[#ff6b9d]/50 focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setHideSpoilers((s) => !s)}
+              title={hideSpoilers ? "Show episode spoilers" : "Blur unwatched spoilers"}
+              aria-label={hideSpoilers ? "Show episode spoilers" : "Blur unwatched spoilers"}
+              className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                hideSpoilers
+                  ? "bg-[#ff6b9d]/20 border-[#ff6b9d]/50 text-[#ff6b9d]"
+                  : "bg-white/[0.05] border-white/10 text-slate-300 hover:text-white"
+              }`}
+            >
+              {hideSpoilers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setEpViewMode((m) => (m === "detailed" ? "compact" : "detailed"))
+              }
+              title={
+                epViewMode === "detailed"
+                  ? "Switch to compact grid"
+                  : "Switch to detailed cards"
+              }
+              aria-label={
+                epViewMode === "detailed"
+                  ? "Switch to compact grid"
+                  : "Switch to detailed cards"
+              }
+              className="p-2 rounded-xl bg-white/[0.05] border border-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
+            >
+              {epViewMode === "detailed" ? (
+                <LayoutGrid className="h-4 w-4" />
+              ) : (
+                <ImageIcon className="h-4 w-4" />
+              )}
+            </button>
           </div>
 
-          <div className="relative mb-3">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#ff6b9d]" />
-            <input
-              type="search"
-              value={epFilter}
-              onChange={(e) => setEpFilter(e.target.value)}
-              placeholder="Jump to episode..."
-              aria-label="Filter episodes"
-              className="w-full pl-8 pr-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder:text-slate-400 focus:border-[#ff6b9d]/50 focus:outline-none"
-            />
-          </div>
-
-          <div className="flex-1 overflow-y-auto sakura-scroll space-y-1.5 pr-1">
-            {episodeList.map((epNum) => {
-              const active = epNum === episode;
-              const watched = isEpisodeWatched(anime.id, epNum);
-              const streamEp = anime.streamingEpisodes?.[epNum - 1];
-              return (
-                <Link
+          {epViewMode === "compact" ? (
+            <div className="flex-1 overflow-y-auto sakura-scroll grid grid-cols-3 sm:grid-cols-4 gap-2 pr-1 content-start">
+              {episodeList.map((epNum) => (
+                <EpisodeCard
                   key={epNum}
-                  href={`/watch/${anime.id}/${epNum}`}
-                  className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl border transition-all ${
-                    active
-                      ? "bg-gradient-to-r from-[#ff6b9d]/25 to-[#a78bfa]/20 border-[#ff6b9d]/50 text-white"
-                      : watched
-                      ? "bg-white/[0.03] border-white/[0.06] text-slate-400 hover:text-white hover:bg-white/[0.07]"
-                      : "bg-white/[0.04] border-white/[0.08] text-slate-200 hover:border-[#ff6b9d]/40 hover:bg-white/[0.08]"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold truncate">
-                      Episode {epNum}
-                    </p>
-                    {streamEp?.title && (
-                      <p className="text-[11px] text-slate-400 truncate">
-                        {streamEp.title.replace(/^Episode\s*\d+\s*[-:]?\s*/i, "")}
-                      </p>
-                    )}
-                  </div>
-                  <Play
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      active ? "text-[#ff6b9d] fill-[#ff6b9d]" : "text-slate-400"
-                    }`}
+                  animeId={anime.id}
+                  episode={epNum}
+                  active={epNum === episode}
+                  watched={isEpisodeWatched(anime.id, epNum)}
+                  epMeta={episodeMap[epNum]}
+                  streamTitle={anime.streamingEpisodes?.[epNum - 1]?.title}
+                  fallbackImage={anime.bannerImage || cover}
+                  compact
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto sakura-scroll space-y-2.5 pr-1">
+              {episodeList.map((epNum) => {
+                const streamEp = anime.streamingEpisodes?.[epNum - 1];
+                return (
+                  <EpisodeCard
+                    key={epNum}
+                    animeId={anime.id}
+                    episode={epNum}
+                    active={epNum === episode}
+                    watched={isEpisodeWatched(anime.id, epNum)}
+                    epMeta={episodeMap[epNum]}
+                    streamTitle={streamEp?.title}
+                    streamThumbnail={streamEp?.thumbnail}
+                    fallbackImage={anime.bannerImage || cover}
+                    hideSpoilers={hideSpoilers}
                   />
-                </Link>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </aside>
       </div>
     </div>

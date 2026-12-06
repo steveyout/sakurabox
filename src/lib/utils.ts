@@ -126,3 +126,14 @@ export function getNextSeasonAndYear(): { season: "WINTER" | "SPRING" | "SUMMER"
       return { season: "WINTER", year: year + 1 };
   }
 }
+
+export function formatAirDate(dateStr?: string | null): string | null {
+  if (!dateStr) return null;
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+}

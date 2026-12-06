@@ -284,3 +284,13 @@ export interface AniListMediaListEntry {
   updatedAt: number;
   media: AnimeSummary;
 }
+
+export interface EpisodeMeta {
+  number: number;
+  title: string | null;
+  overview: string | null;
+  image: string | null;
+  airDate: string | null;
+  runtime: number | null;
+  rating: string | null;
+}

@@ -1,13 +1,17 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
   Calendar,
   Check,
   Clock,
+  Eye,
+  EyeOff,
   Film,
+  Image as ImageIcon,
+  LayoutGrid,
   Play,
   RefreshCw,
   Search,
@@ -18,6 +22,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLibrary } from "@/context/LibraryContext";
 import { TrailerModal } from "@/components/anime/TrailerModal";
 import { AnimeCarousel } from "@/components/anime/AnimeCarousel";
+import { EpisodeCard } from "@/components/anime/EpisodeCard";
 import {
   formatCountdown,
   formatFormat,
@@ -26,7 +31,12 @@ import {
   getDisplayTitle,
   stripHtml,
 } from "@/lib/utils";
-import type { AnimeDetail, LocalWatchStatus, MediaListStatus } from "@/types/anime";
+import type {
+  AnimeDetail,
+  EpisodeMeta,
+  LocalWatchStatus,
+  MediaListStatus,
+} from "@/types/anime";
 
 interface AnimeDetailViewProps {
   anime: AnimeDetail;
@@ -49,6 +59,24 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
   const [epQuery, setEpQuery] = useState("");
   const [chunkIndex, setChunkIndex] = useState(0);
   const [syncing, setSyncing] = useState(false);
+  const [episodeMap, setEpisodeMap] = useState<Record<number, EpisodeMeta>>({});
+  const [epViewMode, setEpViewMode] = useState<"detailed" | "compact">("detailed");
+  const [hideSpoilers, setHideSpoilers] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/episodes?anilistId=${anime.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.episodes) {
+          setEpisodeMap(data.episodes);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [anime.id]);
 
   const title = getDisplayTitle(anime.title);
   const cover = getBestCover(anime);
@@ -88,10 +116,12 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
     if (q) {
       const list: number[] = [];
       for (let i = 1; i <= totalEpisodes; i += 1) {
+        const epMeta = episodeMap[i];
         const streamMeta = anime.streamingEpisodes?.[i - 1];
         if (
           String(i).includes(q) ||
-          streamMeta?.title?.toLowerCase().includes(q.toLowerCase())
+          streamMeta?.title?.toLowerCase().includes(q.toLowerCase()) ||
+          epMeta?.title?.toLowerCase().includes(q.toLowerCase())
         ) {
           list.push(i);
         }
@@ -104,7 +134,7 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
       list.push(i);
     }
     return list;
-  }, [epQuery, totalEpisodes, activeChunk, anime.streamingEpisodes]);
+  }, [epQuery, totalEpisodes, activeChunk, anime.streamingEpisodes, episodeMap]);
 
   const recommendations = useMemo(
     () =>
@@ -352,16 +382,56 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
               </p>
             </div>
 
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#ff6b9d]" />
-              <input
-                type="search"
-                value={epQuery}
-                onChange={(e) => setEpQuery(e.target.value)}
-                placeholder="Filter episode # or title..."
-                aria-label="Filter episodes"
-                className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:border-[#ff6b9d]/50 focus:outline-none"
-              />
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#ff6b9d]" />
+                <input
+                  type="search"
+                  value={epQuery}
+                  onChange={(e) => setEpQuery(e.target.value)}
+                  placeholder="Filter episode # or title..."
+                  aria-label="Filter episodes"
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:border-[#ff6b9d]/50 focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setHideSpoilers((s) => !s)}
+                title={hideSpoilers ? "Show episode spoilers" : "Blur unwatched spoilers"}
+                aria-label={hideSpoilers ? "Show episode spoilers" : "Blur unwatched spoilers"}
+                className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                  hideSpoilers
+                    ? "bg-[#ff6b9d]/20 border-[#ff6b9d]/50 text-[#ff6b9d]"
+                    : "glass-pill text-slate-300 hover:text-white"
+                }`}
+              >
+                {hideSpoilers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setEpViewMode((m) => (m === "detailed" ? "compact" : "detailed"))
+                }
+                title={
+                  epViewMode === "detailed"
+                    ? "Switch to compact grid"
+                    : "Switch to detailed cards"
+                }
+                aria-label={
+                  epViewMode === "detailed"
+                    ? "Switch to compact grid"
+                    : "Switch to detailed cards"
+                }
+                className="p-2 rounded-xl glass-pill text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
+              >
+                {epViewMode === "detailed" ? (
+                  <LayoutGrid className="h-4 w-4" />
+                ) : (
+                  <ImageIcon className="h-4 w-4" />
+                )}
+              </button>
             </div>
           </div>
 
@@ -384,40 +454,41 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5">
-            {visibleEpisodes.map((ep) => {
-              const watched = isEpisodeWatched(anime.id, ep);
-              const streamMeta = anime.streamingEpisodes?.[ep - 1];
-              return (
-                <Link
+          {epViewMode === "compact" ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5">
+              {visibleEpisodes.map((ep) => (
+                <EpisodeCard
                   key={ep}
-                  href={`/watch/${anime.id}/${ep}`}
-                  className={`group relative rounded-2xl p-3 border transition-all flex flex-col justify-between gap-1.5 ${
-                    watched
-                      ? "bg-[#ff6b9d]/12 border-[#ff6b9d]/35 text-white"
-                      : "bg-white/[0.04] border-white/[0.08] text-slate-200 hover:border-[#ff6b9d]/50 hover:bg-white/[0.08]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-display text-sm font-bold">
-                      Ep {ep}
-                    </span>
-                    <Play className="h-3.5 w-3.5 text-[#ff6b9d] opacity-70 group-hover:opacity-100" />
-                  </div>
-                  {streamMeta?.title && (
-                    <p className="text-[11px] text-slate-400 line-clamp-1">
-                      {streamMeta.title.replace(/^Episode\s*\d+\s*[-:]?\s*/i, "")}
-                    </p>
-                  )}
-                  {watched && (
-                    <span className="text-[10px] font-medium text-[#ff6b9d]">
-                      Watched
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
+                  animeId={anime.id}
+                  episode={ep}
+                  watched={isEpisodeWatched(anime.id, ep)}
+                  epMeta={episodeMap[ep]}
+                  streamTitle={anime.streamingEpisodes?.[ep - 1]?.title}
+                  fallbackImage={anime.bannerImage || cover}
+                  compact
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {visibleEpisodes.map((ep) => {
+                const streamMeta = anime.streamingEpisodes?.[ep - 1];
+                return (
+                  <EpisodeCard
+                    key={ep}
+                    animeId={anime.id}
+                    episode={ep}
+                    watched={isEpisodeWatched(anime.id, ep)}
+                    epMeta={episodeMap[ep]}
+                    streamTitle={streamMeta?.title}
+                    streamThumbnail={streamMeta?.thumbnail}
+                    fallbackImage={anime.bannerImage || cover}
+                    hideSpoilers={hideSpoilers}
+                  />
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Characters */}
