@@ -1,5 +1,5 @@
 import React, { Suspense } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AppProviders } from "@/components/providers/AppProviders";
@@ -22,10 +22,41 @@ const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
 });
 
+const appUrl =
+  process.env.NEXT_PUBLIC_APP_URL || "https://sakurabox.live";
+
+export const viewport: Viewport = {
+  themeColor: "#0a0714",
+};
+
 export const metadata: Metadata = {
-  title: "SakuraBox — Watch Anime Online",
+  metadataBase: new URL(appUrl),
+  title: {
+    default: "SakuraBox — Watch Anime Online",
+    template: "%s | SakuraBox",
+  },
   description:
     "Stream trending, seasonal, and classic anime online in HD with Sub & Dub, episode tracking, and weekly airing schedules.",
+  applicationName: "SakuraBox",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "SakuraBox",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "SakuraBox",
+    title: "SakuraBox — Watch Anime Online",
+    description:
+      "Stream trending, seasonal, and classic anime online in HD with Sub & Dub, episode tracking, and weekly airing schedules.",
+    url: appUrl,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "SakuraBox — Watch Anime Online",
+    description:
+      "Stream trending, seasonal, and classic anime online in HD with Sub & Dub, episode tracking, and weekly airing schedules.",
+  },
 };
 
 export default function RootLayout({

@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   Film,
+  Filter,
   Image as ImageIcon,
   LayoutGrid,
   Play,
@@ -53,6 +54,7 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
     setBookmarkStatus,
     removeBookmark,
     isEpisodeWatched,
+    getEpisodeProgress,
   } = useLibrary();
 
   const [trailerOpen, setTrailerOpen] = useState(false);
@@ -62,10 +64,13 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
   const [episodeMap, setEpisodeMap] = useState<Record<number, EpisodeMeta>>({});
   const [epViewMode, setEpViewMode] = useState<"detailed" | "compact">("detailed");
   const [hideSpoilers, setHideSpoilers] = useState(false);
+  const [hideFillers, setHideFillers] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/episodes?anilistId=${anime.id}`)
+    const epParams = new URLSearchParams({ anilistId: String(anime.id) });
+    if (anime.idMal) epParams.set("malId", String(anime.idMal));
+    fetch(`/api/episodes?${epParams.toString()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled && data?.episodes) {
@@ -76,7 +81,7 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [anime.id]);
+  }, [anime.id, anime.idMal]);
 
   const title = getDisplayTitle(anime.title);
   const cover = getBestCover(anime);
@@ -242,6 +247,7 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                   <Link
                     key={g}
                     href={`/browse?genre=${encodeURIComponent(g)}`}
+                    prefetch={false}
                     className="px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-slate-200 hover:border-[#ff6b9d]/50 transition-colors"
                   >
                     {g}
@@ -258,6 +264,7 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <Link
                   href={`/watch/${anime.id}/${startEp}`}
+                  prefetch={false}
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl sakura-gradient-btn text-sm font-semibold text-white"
                 >
                   <Play className="h-4 w-4 fill-white" />
@@ -395,6 +402,22 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                 />
               </div>
 
+              {Object.values(episodeMap).some((e) => e.isFiller) && (
+                <button
+                  type="button"
+                  onClick={() => setHideFillers((f) => !f)}
+                  title={hideFillers ? "Show filler episodes" : "Hide filler episodes"}
+                  aria-label={hideFillers ? "Show filler episodes" : "Hide filler episodes"}
+                  className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                    hideFillers
+                      ? "bg-amber-500/20 border-amber-400/50 text-amber-300"
+                      : "glass-pill text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <Filter className="h-4 w-4" />
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setHideSpoilers((s) => !s)}
@@ -456,37 +479,43 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
 
           {epViewMode === "compact" ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5">
-              {visibleEpisodes.map((ep) => (
-                <EpisodeCard
-                  key={ep}
-                  animeId={anime.id}
-                  episode={ep}
-                  watched={isEpisodeWatched(anime.id, ep)}
-                  epMeta={episodeMap[ep]}
-                  streamTitle={anime.streamingEpisodes?.[ep - 1]?.title}
-                  fallbackImage={anime.bannerImage || cover}
-                  compact
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {visibleEpisodes.map((ep) => {
-                const streamMeta = anime.streamingEpisodes?.[ep - 1];
-                return (
+              {visibleEpisodes
+                .filter((ep) => !hideFillers || !episodeMap[ep]?.isFiller)
+                .map((ep) => (
                   <EpisodeCard
                     key={ep}
                     animeId={anime.id}
                     episode={ep}
                     watched={isEpisodeWatched(anime.id, ep)}
                     epMeta={episodeMap[ep]}
-                    streamTitle={streamMeta?.title}
-                    streamThumbnail={streamMeta?.thumbnail}
+                    streamTitle={anime.streamingEpisodes?.[ep - 1]?.title}
                     fallbackImage={anime.bannerImage || cover}
-                    hideSpoilers={hideSpoilers}
+                    progressPct={getEpisodeProgress(anime.id, ep)?.pct}
+                    compact
                   />
-                );
-              })}
+                ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {visibleEpisodes
+                .filter((ep) => !hideFillers || !episodeMap[ep]?.isFiller)
+                .map((ep) => {
+                  const streamMeta = anime.streamingEpisodes?.[ep - 1];
+                  return (
+                    <EpisodeCard
+                      key={ep}
+                      animeId={anime.id}
+                      episode={ep}
+                      watched={isEpisodeWatched(anime.id, ep)}
+                      epMeta={episodeMap[ep]}
+                      streamTitle={streamMeta?.title}
+                      streamThumbnail={streamMeta?.thumbnail}
+                      fallbackImage={anime.bannerImage || cover}
+                      progressPct={getEpisodeProgress(anime.id, ep)?.pct}
+                      hideSpoilers={hideSpoilers}
+                    />
+                  );
+                })}
             </div>
           )}
         </section>
@@ -559,6 +588,7 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                   <Link
                     key={`${rel.node.id}-${idx}`}
                     href={`/anime/${rel.node.id}`}
+                    prefetch={false}
                     className="w-[155px] shrink-0 glass-card rounded-2xl overflow-hidden group"
                   >
                     <div className="relative aspect-[3/4.2] bg-slate-900">

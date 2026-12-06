@@ -40,6 +40,7 @@ export function ContinueWatchingRail() {
             >
               <Link
                 href={`/watch/${item.anilistId}/${item.episode}`}
+                prefetch={false}
                 className="keep-dark block relative aspect-video w-full overflow-hidden bg-slate-900"
               >
                 <img
@@ -80,6 +81,7 @@ export function ContinueWatchingRail() {
               <div className="p-3 flex items-center justify-between gap-2">
                 <Link
                   href={`/watch/${item.anilistId}/${item.episode}`}
+                  prefetch={false}
                   className="min-w-0 flex-1"
                 >
                   <p className="text-sm font-semibold text-white truncate group-hover:text-[#ff6b9d] transition-colors">

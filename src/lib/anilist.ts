@@ -9,6 +9,132 @@ import type {
 import { getCurrentSeasonAndYear, getNextSeasonAndYear } from "@/lib/utils";
 
 const ANILIST_API_URL = "https://graphql.anilist.co";
+const STALE_TTL_MS = 24 * 60 * 60 * 1000; // Serve stale up to 24h if AniList rate-limits
+const MAX_CACHE_ENTRIES = 500;
+
+interface CacheEntry {
+  data: unknown;
+  freshUntil: number;
+  staleUntil: number;
+}
+
+interface AniListRuntimeState {
+  cache: Map<string, CacheEntry>;
+  inflight: Map<string, Promise<unknown>>;
+  cooldownUntil: number;
+}
+
+const globalForAniList = globalThis as unknown as {
+  __sakuraboxAniList?: AniListRuntimeState;
+};
+
+function getRuntimeState(): AniListRuntimeState {
+  if (!globalForAniList.__sakuraboxAniList) {
+    globalForAniList.__sakuraboxAniList = {
+      cache: new Map<string, CacheEntry>(),
+      inflight: new Map<string, Promise<unknown>>(),
+      cooldownUntil: 0,
+    };
+  }
+  return globalForAniList.__sakuraboxAniList;
+}
+
+function setCacheEntry(key: string, data: unknown, revalidateSeconds: number) {
+  const state = getRuntimeState();
+  const now = Date.now();
+  const freshMs = Math.max(60, revalidateSeconds) * 1000;
+  // Refresh LRU insertion order
+  if (state.cache.has(key)) {
+    state.cache.delete(key);
+  }
+  state.cache.set(key, {
+    data,
+    freshUntil: now + freshMs,
+    staleUntil: now + Math.max(freshMs, STALE_TTL_MS),
+  });
+  while (state.cache.size > MAX_CACHE_ENTRIES) {
+    const oldestKey = state.cache.keys().next().value;
+    if (!oldestKey) break;
+    state.cache.delete(oldestKey);
+  }
+}
+
+async function fetchAniListUpstream<T>(
+  query: string,
+  variables?: Record<string, unknown>,
+  maxAttempts = 3
+): Promise<T> {
+  const state = getRuntimeState();
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const now = Date.now();
+    if (state.cooldownUntil > now) {
+      const waitMs = Math.min(state.cooldownUntil - now, 4000);
+      if (waitMs > 0) {
+        await new Promise((r) => setTimeout(r, waitMs));
+      }
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+
+    try {
+      const res = await fetch(ANILIST_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ query, variables }),
+        signal: controller.signal,
+        cache: "no-store",
+      });
+
+      const remaining = Number(res.headers.get("x-ratelimit-remaining"));
+      if (Number.isFinite(remaining) && remaining <= 1) {
+        state.cooldownUntil = Math.max(state.cooldownUntil, Date.now() + 2500);
+      }
+
+      if (res.status === 429) {
+        const retryAfterSec = Number(res.headers.get("retry-after"));
+        const cooldownMs =
+          Number.isFinite(retryAfterSec) && retryAfterSec > 0
+            ? Math.min(retryAfterSec * 1000, 60000)
+            : 15000;
+        state.cooldownUntil = Math.max(state.cooldownUntil, Date.now() + cooldownMs);
+
+        if (attempt < maxAttempts - 1) {
+          const backoffMs = Math.min(1500 * (attempt + 1), 3500);
+          await new Promise((r) => setTimeout(r, backoffMs));
+          continue;
+        }
+        throw new Error("AniList rate limited (429)");
+      }
+
+      const json = await res.json();
+      if (!res.ok || json.errors) {
+        const msg = json?.errors?.[0]?.message || `AniList request failed (${res.status})`;
+        if (res.status >= 500 && attempt < maxAttempts - 1) {
+          await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+          continue;
+        }
+        throw new Error(msg);
+      }
+
+      return json.data as T;
+    } catch (err) {
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  throw new Error("AniList request failed");
+}
 
 const MEDIA_SUMMARY_FIELDS = `
   id
@@ -54,41 +180,67 @@ export async function anilistQuery<T>(
   variables?: Record<string, unknown>,
   revalidateSeconds = 900
 ): Promise<T> {
-  const res = await fetch(ANILIST_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({ query, variables }),
-    ...(typeof window === "undefined"
-      ? { next: { revalidate: revalidateSeconds } }
-      : {}),
-  });
-
-  if (res.status === 429) {
-    // Brief single retry if AniList hits burst rate limit
-    await new Promise((r) => setTimeout(r, 1200));
-    const retry = await fetch(ANILIST_API_URL, {
+  // Route browser queries through our cached server proxy to avoid VPN IP rate-limits
+  if (typeof window !== "undefined") {
+    const res = await fetch("/api/anilist", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      body: JSON.stringify({ query, variables }),
+      body: JSON.stringify({ query, variables, revalidateSeconds }),
     });
-    const retryJson = await retry.json();
-    if (!retry.ok || retryJson.errors) {
-      throw new Error(retryJson?.errors?.[0]?.message || "AniList rate limited");
+    const json = await res.json();
+    if (!res.ok || json.error) {
+      throw new Error(json?.error || `AniList proxy failed (${res.status})`);
     }
-    return retryJson.data as T;
+    return json.data as T;
   }
 
-  const json = await res.json();
-  if (!res.ok || json.errors) {
-    throw new Error(json?.errors?.[0]?.message || `AniList request failed (${res.status})`);
+  const state = getRuntimeState();
+  const cacheKey = JSON.stringify({ q: query.replace(/\s+/g, " ").trim(), v: variables ?? null });
+  const now = Date.now();
+  const cached = state.cache.get(cacheKey);
+
+  // 1. Fresh cache hit
+  if (cached && cached.freshUntil > now) {
+    return cached.data as T;
   }
-  return json.data as T;
+
+  // 2. Stale cache hit: return immediately and refresh in background if not rate-limited
+  if (cached && cached.staleUntil > now) {
+    if (!state.inflight.has(cacheKey) && state.cooldownUntil <= now) {
+      const refreshPromise = fetchAniListUpstream<T>(query, variables, 2)
+        .then((freshData) => {
+          setCacheEntry(cacheKey, freshData, revalidateSeconds);
+          return freshData;
+        })
+        .catch(() => cached.data)
+        .finally(() => {
+          state.inflight.delete(cacheKey);
+        });
+      state.inflight.set(cacheKey, refreshPromise);
+    }
+    return cached.data as T;
+  }
+
+  // 3. Deduplicate concurrent in-flight requests
+  const existing = state.inflight.get(cacheKey);
+  if (existing) {
+    return (await existing) as T;
+  }
+
+  const promise = fetchAniListUpstream<T>(query, variables, 3)
+    .then((data) => {
+      setCacheEntry(cacheKey, data, revalidateSeconds);
+      return data;
+    })
+    .finally(() => {
+      state.inflight.delete(cacheKey);
+    });
+
+  state.inflight.set(cacheKey, promise);
+  return await promise;
 }
 
 export interface HomeDataPayload {
@@ -156,7 +308,7 @@ export async function getHomeData(): Promise<HomeDataPayload> {
       nextSeason: next.season,
       nextYear: next.year,
     },
-    900
+    1800
   );
 
   return {
@@ -336,7 +488,7 @@ export async function getAnimeDetails(id: number): Promise<AnimeDetail | null> {
   `;
 
   type RawDetail = { Media: AnimeDetail | null };
-  const data = await anilistQuery<RawDetail>(query, { id }, 600);
+  const data = await anilistQuery<RawDetail>(query, { id }, 3600);
   return data.Media;
 }
 
@@ -388,8 +540,9 @@ export async function getAiringSchedule(
 }
 
 export async function getUpcomingWeekSchedule(): Promise<AiringScheduleItem[]> {
-  const nowSec = Math.floor(Date.now() / 1000);
-  return getAiringSchedule(nowSec - 6 * 3600, nowSec + 7 * 86400);
+  // Round to 30-minute buckets so AniList schedule responses cache cleanly across visitors
+  const bucketSec = Math.floor(Date.now() / 1800000) * 1800;
+  return getAiringSchedule(bucketSec - 6 * 3600, bucketSec + 7 * 86400);
 }
 
 export const ANILIST_GENRES = [

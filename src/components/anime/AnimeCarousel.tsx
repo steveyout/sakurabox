@@ -49,6 +49,7 @@ export function AnimeCarousel({
           {viewAllHref && (
             <Link
               href={viewAllHref}
+              prefetch={false}
               className="text-xs sm:text-sm font-medium text-[#ff6b9d] hover:text-pink-300 transition-colors mr-1"
             >
               View all

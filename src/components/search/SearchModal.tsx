@@ -169,6 +169,7 @@ export function SearchModal() {
                   <Link
                     key={genre}
                     href={`/browse?genre=${encodeURIComponent(genre)}`}
+                    prefetch={false}
                     onClick={handleClose}
                     className="px-3 py-1.5 rounded-xl glass-pill text-xs text-slate-200 hover:border-[#ff6b9d]/50 hover:text-white transition-colors"
                   >
@@ -198,6 +199,7 @@ export function SearchModal() {
                     >
                       <Link
                         href={`/anime/${anime.id}`}
+                        prefetch={false}
                         onClick={handleClose}
                         className="flex items-center gap-3.5 flex-1 min-w-0"
                       >
@@ -227,6 +229,7 @@ export function SearchModal() {
                       </Link>
                       <Link
                         href={`/watch/${anime.id}/1`}
+                        prefetch={false}
                         onClick={handleClose}
                         aria-label={`Watch ${title} episode 1`}
                         className="shrink-0 p-2.5 rounded-xl sakura-gradient-btn text-white"
@@ -247,6 +250,7 @@ export function SearchModal() {
             <span>Use ↑ ↓ to navigate, Enter to open</span>
             <Link
               href={`/browse?q=${encodeURIComponent(query.trim())}`}
+              prefetch={false}
               onClick={handleClose}
               className="inline-flex items-center gap-1 text-[#ff6b9d] hover:underline font-medium"
             >

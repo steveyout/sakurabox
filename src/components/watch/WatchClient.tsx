@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Check,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
+  Filter,
   Image as ImageIcon,
   LayoutGrid,
   Search,
@@ -43,16 +45,20 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
   const router = useRouter();
   const { authenticated, getEntryForMedia, syncMediaEntry } = useAuth();
   const {
+    hydrated,
     continueWatching,
     prefs,
     updatePrefs,
     upsertContinueWatching,
     markEpisodeWatched,
     isEpisodeWatched,
+    setEpisodeProgress,
+    getEpisodeProgress,
   } = useLibrary();
 
   const [audio, setAudio] = useState<"sub" | "dub">(prefs.audio);
   const [selectedProvider, setSelectedProvider] = useState<string>(prefs.provider);
+  const didHydratePrefsRef = useRef(false);
   const [providers, setProviders] = useState<AnimeProviderMeta[]>([]);
   const [sources, setSources] = useState<StreamSource[]>([]);
   const [subtitles, setSubtitles] = useState<StreamSubtitle[]>([]);
@@ -71,10 +77,33 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
   const [episodeMap, setEpisodeMap] = useState<Record<number, EpisodeMeta>>({});
   const [epViewMode, setEpViewMode] = useState<"detailed" | "compact">("detailed");
   const [hideSpoilers, setHideSpoilers] = useState(false);
+  const [hideFillers, setHideFillers] = useState(false);
+  const [syncedEpisodeBadge, setSyncedEpisodeBadge] = useState<number | null>(null);
   const [selectedChunk, setSelectedChunk] = useState(() =>
     Math.floor((episode - 1) / 50)
   );
   const syncedAniListRef = useRef(false);
+  const activeEpisodeRef = useRef<HTMLDivElement>(null);
+
+  // Apply persisted audio/provider preference once localStorage hydrates
+  useEffect(() => {
+    if (!hydrated || didHydratePrefsRef.current) return;
+    didHydratePrefsRef.current = true;
+    const t = setTimeout(() => {
+      setAudio(prefs.audio);
+      setSelectedProvider(prefs.provider);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [hydrated, prefs.audio, prefs.provider]);
+
+  // Keep chunk dropdown synced when episode changes
+  useEffect(() => {
+    const nextChunk = Math.floor((episode - 1) / 50);
+    const t = setTimeout(() => {
+      setSelectedChunk(nextChunk);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [episode]);
 
   const title = getDisplayTitle(anime.title);
   const altTitle = getAltTitle(anime.title);
@@ -92,6 +121,8 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
   const savedEntry = continueWatching.find(
     (c) => c.anilistId === anime.id && c.episode === episode
   );
+  const epProgressRecord = getEpisodeProgress(anime.id, episode);
+  const initialResumeTime = epProgressRecord?.timestamp || savedEntry?.timestamp || 0;
 
   // Fetch available anime providers
   useEffect(() => {
@@ -197,10 +228,12 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     };
   }, [anime.id, anime.idMal, episode]);
 
-  // Fetch rich episode metadata (titles, thumbnails, synopses, air dates)
+  // Fetch rich episode metadata (titles, thumbnails, synopses, air dates, filler flags)
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/episodes?anilistId=${anime.id}`)
+    const epParams = new URLSearchParams({ anilistId: String(anime.id) });
+    if (anime.idMal) epParams.set("malId", String(anime.idMal));
+    fetch(`/api/episodes?${epParams.toString()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled && data?.episodes) {
@@ -212,7 +245,18 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     return () => {
       cancelled = true;
     };
-  }, [anime.id]);
+  }, [anime.id, anime.idMal]);
+
+  // Auto-scroll active episode into view when episode/view changes
+  useEffect(() => {
+    const t = setTimeout(() => {
+      activeEpisodeRef.current?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [episode, epViewMode, selectedChunk]);
 
   const handleStreamFailure = useCallback(() => {
     if (activeSourceIndex + 1 < sources.length) {
@@ -224,6 +268,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
 
   const handleProgress = useCallback(
     (currentTime: number, duration: number) => {
+      setEpisodeProgress(anime.id, episode, currentTime, duration);
       upsertContinueWatching({
         anilistId: anime.id,
         title,
@@ -254,12 +299,15 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
                 anime.episodes && episode >= anime.episodes
                   ? "COMPLETED"
                   : "CURRENT",
+            }).then((ok) => {
+              if (ok) setSyncedEpisodeBadge(episode);
             });
           }
         }
       }
     },
     [
+      setEpisodeProgress,
       upsertContinueWatching,
       anime,
       title,
@@ -295,12 +343,18 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
 
   const activeChunk = epChunks[selectedChunk] || epChunks[0];
 
+  const hasFillers = useMemo(
+    () => Object.values(episodeMap).some((e) => e.isFiller),
+    [episodeMap]
+  );
+
   const episodeList = useMemo(() => {
     const q = epFilter.trim().toLowerCase();
     const arr: number[] = [];
     if (q) {
       for (let i = 1; i <= totalEpisodes; i += 1) {
         const epMeta = episodeMap[i];
+        if (hideFillers && epMeta?.isFiller && i !== episode) continue;
         const streamTitle = anime.streamingEpisodes?.[i - 1]?.title?.toLowerCase() || "";
         const apiTitle = epMeta?.title?.toLowerCase() || "";
         if (
@@ -317,10 +371,19 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     const start = activeChunk?.start || 1;
     const end = activeChunk?.end || totalEpisodes;
     for (let i = start; i <= end; i += 1) {
+      if (hideFillers && episodeMap[i]?.isFiller && i !== episode) continue;
       arr.push(i);
     }
     return arr;
-  }, [totalEpisodes, epFilter, anime.streamingEpisodes, episodeMap, activeChunk]);
+  }, [
+    totalEpisodes,
+    epFilter,
+    anime.streamingEpisodes,
+    episodeMap,
+    activeChunk,
+    hideFillers,
+    episode,
+  ]);
 
   return (
     <div className="mx-auto max-w-[1540px] px-3 sm:px-6 pt-22 sm:pt-26 space-y-6">
@@ -329,6 +392,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href={`/anime/${anime.id}`}
+            prefetch={false}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl glass-pill text-xs sm:text-sm font-medium text-slate-200 hover:text-white shrink-0"
           >
             <ArrowLeft className="h-4 w-4 text-[#ff6b9d]" />
@@ -380,6 +444,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
             subtitles={subtitles}
             skipSegments={skipSegments}
             autoSkipIntro={prefs.autoSkipIntro}
+            autoSkipOutro={prefs.autoSkipOutro}
             poster={anime.bannerImage || cover}
             accentColor={anime.coverImage?.color}
             title={title}
@@ -388,7 +453,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
             onNextEpisode={() => goToEpisode(episode + 1)}
             hasPrevEpisode={hasPrevEpisode}
             onPrevEpisode={() => goToEpisode(episode - 1)}
-            initialTime={savedEntry?.timestamp || 0}
+            initialTime={initialResumeTime}
             ambientMode={prefs.ambientMode}
             onToggleAmbient={() => updatePrefs({ ambientMode: !prefs.ambientMode })}
             theaterMode={theaterMode}
@@ -397,6 +462,16 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
             autoNext={prefs.autoNext}
             subtitleSize={prefs.subtitleSize}
             onChangeSubtitleSize={(subtitleSize) => updatePrefs({ subtitleSize })}
+            subtitleColor={prefs.subtitleColor}
+            onChangeSubtitleColor={(subtitleColor) => updatePrefs({ subtitleColor })}
+            subtitleBgOpacity={prefs.subtitleBgOpacity}
+            onChangeSubtitleBgOpacity={(subtitleBgOpacity) =>
+              updatePrefs({ subtitleBgOpacity })
+            }
+            subtitlePosition={prefs.subtitlePosition}
+            onChangeSubtitlePosition={(subtitlePosition) =>
+              updatePrefs({ subtitlePosition })
+            }
             onProgress={handleProgress}
             onStreamFailure={handleStreamFailure}
             loadingStream={loadingStream}
@@ -449,6 +524,15 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
+                  checked={prefs.autoSkipOutro}
+                  onChange={(e) => updatePrefs({ autoSkipOutro: e.target.checked })}
+                  className="accent-[#ff6b9d]"
+                />
+                Auto-Skip Outro
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
                   checked={prefs.ambientMode}
                   onChange={(e) => updatePrefs({ ambientMode: e.target.checked })}
                   className="accent-[#ff6b9d]"
@@ -456,6 +540,23 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
                 <Sparkles className="h-3.5 w-3.5 text-[#ff6b9d]" />
                 Ambient Cinema Glow
               </label>
+              {authenticated && (
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={prefs.anilistAutoSync}
+                    onChange={(e) => updatePrefs({ anilistAutoSync: e.target.checked })}
+                    className="accent-[#ff6b9d]"
+                  />
+                  AniList Auto-Sync
+                </label>
+              )}
+              {syncedEpisodeBadge === episode && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-medium text-emerald-300">
+                  <Check className="h-3 w-3" />
+                  Synced Ep {episode} to AniList
+                </span>
+              )}
             </div>
             <span className="text-slate-400">
               Press <kbd className="px-1.5 py-0.5 rounded bg-white/10 font-mono text-[#ff6b9d]">?</kbd> for keyboard shortcuts
@@ -506,6 +607,22 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
               {hideSpoilers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
 
+            {hasFillers && (
+              <button
+                type="button"
+                onClick={() => setHideFillers((f) => !f)}
+                title={hideFillers ? "Show filler episodes" : "Hide filler episodes"}
+                aria-label={hideFillers ? "Show filler episodes" : "Hide filler episodes"}
+                className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                  hideFillers
+                    ? "bg-amber-500/20 border-amber-400/50 text-amber-300"
+                    : "bg-white/[0.05] border-white/10 text-slate-300 hover:text-white"
+                }`}
+              >
+                <Filter className="h-4 w-4" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() =>
@@ -534,17 +651,22 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
           {epViewMode === "compact" ? (
             <div className="flex-1 overflow-y-auto sakura-scroll grid grid-cols-3 sm:grid-cols-4 gap-2 pr-1 content-start">
               {episodeList.map((epNum) => (
-                <EpisodeCard
+                <div
                   key={epNum}
-                  animeId={anime.id}
-                  episode={epNum}
-                  active={epNum === episode}
-                  watched={isEpisodeWatched(anime.id, epNum)}
-                  epMeta={episodeMap[epNum]}
-                  streamTitle={anime.streamingEpisodes?.[epNum - 1]?.title}
-                  fallbackImage={anime.bannerImage || cover}
-                  compact
-                />
+                  ref={epNum === episode ? activeEpisodeRef : undefined}
+                >
+                  <EpisodeCard
+                    animeId={anime.id}
+                    episode={epNum}
+                    active={epNum === episode}
+                    watched={isEpisodeWatched(anime.id, epNum)}
+                    epMeta={episodeMap[epNum]}
+                    streamTitle={anime.streamingEpisodes?.[epNum - 1]?.title}
+                    fallbackImage={anime.bannerImage || cover}
+                    progressPct={getEpisodeProgress(anime.id, epNum)?.pct}
+                    compact
+                  />
+                </div>
               ))}
             </div>
           ) : (
@@ -552,18 +674,23 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
               {episodeList.map((epNum) => {
                 const streamEp = anime.streamingEpisodes?.[epNum - 1];
                 return (
-                  <EpisodeCard
+                  <div
                     key={epNum}
-                    animeId={anime.id}
-                    episode={epNum}
-                    active={epNum === episode}
-                    watched={isEpisodeWatched(anime.id, epNum)}
-                    epMeta={episodeMap[epNum]}
-                    streamTitle={streamEp?.title}
-                    streamThumbnail={streamEp?.thumbnail}
-                    fallbackImage={anime.bannerImage || cover}
-                    hideSpoilers={hideSpoilers}
-                  />
+                    ref={epNum === episode ? activeEpisodeRef : undefined}
+                  >
+                    <EpisodeCard
+                      animeId={anime.id}
+                      episode={epNum}
+                      active={epNum === episode}
+                      watched={isEpisodeWatched(anime.id, epNum)}
+                      epMeta={episodeMap[epNum]}
+                      streamTitle={streamEp?.title}
+                      streamThumbnail={streamEp?.thumbnail}
+                      fallbackImage={anime.bannerImage || cover}
+                      progressPct={getEpisodeProgress(anime.id, epNum)?.pct}
+                      hideSpoilers={hideSpoilers}
+                    />
+                  </div>
                 );
               })}
             </div>

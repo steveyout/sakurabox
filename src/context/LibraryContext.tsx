@@ -5,17 +5,22 @@ import type {
   AnimeSummary,
   BookmarkItem,
   ContinueWatchingItem,
+  EpisodeProgressRecord,
   LocalWatchStatus,
   PlayerPreferences,
 } from "@/types/anime";
 import {
   DEFAULT_PLAYER_PREFS,
+  exportAllLibraryData,
+  importAllLibraryData,
   loadBookmarks,
   loadContinueWatching,
+  loadEpisodeProgress,
   loadPlayerPrefs,
   loadWatchedEpisodes,
   saveBookmarks,
   saveContinueWatching,
+  saveEpisodeProgress,
   savePlayerPrefs,
   saveWatchedEpisodes,
 } from "@/lib/storage";
@@ -26,6 +31,7 @@ interface LibraryContextValue {
   continueWatching: ContinueWatchingItem[];
   bookmarks: BookmarkItem[];
   watchedEpisodes: Record<number, number[]>;
+  episodeProgress: Record<string, EpisodeProgressRecord>;
   prefs: PlayerPreferences;
   upsertContinueWatching: (item: ContinueWatchingItem) => void;
   removeContinueWatching: (anilistId: number) => void;
@@ -37,6 +43,18 @@ interface LibraryContextValue {
   getBookmark: (anilistId: number) => BookmarkItem | undefined;
   markEpisodeWatched: (anilistId: number, episode: number) => void;
   isEpisodeWatched: (anilistId: number, episode: number) => boolean;
+  setEpisodeProgress: (
+    anilistId: number,
+    episode: number,
+    timestamp: number,
+    duration: number
+  ) => void;
+  getEpisodeProgress: (
+    anilistId: number,
+    episode: number
+  ) => { pct: number; timestamp: number; duration: number } | null;
+  exportLibrary: () => ReturnType<typeof exportAllLibraryData>;
+  importLibrary: (raw: unknown) => boolean;
   updatePrefs: (patch: Partial<PlayerPreferences>) => void;
 }
 
@@ -47,6 +65,9 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [continueWatching, setContinueWatching] = useState<ContinueWatchingItem[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
   const [watchedEpisodes, setWatchedEpisodes] = useState<Record<number, number[]>>({});
+  const [episodeProgress, setEpisodeProgressState] = useState<
+    Record<string, EpisodeProgressRecord>
+  >({});
   const [prefs, setPrefs] = useState<PlayerPreferences>(DEFAULT_PLAYER_PREFS);
 
   useEffect(() => {
@@ -56,6 +77,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       setContinueWatching(loadContinueWatching());
       setBookmarks(loadBookmarks());
       setWatchedEpisodes(loadWatchedEpisodes());
+      setEpisodeProgressState(loadEpisodeProgress());
       setPrefs(loadPlayerPrefs());
       setHydrated(true);
     });
@@ -166,6 +188,45 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     [watchedEpisodes]
   );
 
+  const setEpisodeProgress = useCallback(
+    (anilistId: number, episode: number, timestamp: number, duration: number) => {
+      if (!Number.isFinite(duration) || duration <= 0) return;
+      const key = `${anilistId}:${episode}`;
+      setEpisodeProgressState((prev) => {
+        const next = {
+          ...prev,
+          [key]: { timestamp, duration, updatedAt: Date.now() },
+        };
+        saveEpisodeProgress(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const getEpisodeProgress = useCallback(
+    (anilistId: number, episode: number) => {
+      const rec = episodeProgress[`${anilistId}:${episode}`];
+      if (!rec || rec.duration <= 0) return null;
+      const pct = Math.max(0, Math.min(100, (rec.timestamp / rec.duration) * 100));
+      return { pct, timestamp: rec.timestamp, duration: rec.duration };
+    },
+    [episodeProgress]
+  );
+
+  const exportLibrary = useCallback(() => exportAllLibraryData(), []);
+
+  const importLibrary = useCallback((raw: unknown) => {
+    const imported = importAllLibraryData(raw);
+    if (!imported) return false;
+    setContinueWatching(imported.continueWatching);
+    setBookmarks(imported.bookmarks);
+    setWatchedEpisodes(imported.watchedEpisodes);
+    setEpisodeProgressState(imported.episodeProgress);
+    setPrefs(imported.prefs);
+    return true;
+  }, []);
+
   const updatePrefs = useCallback((patch: Partial<PlayerPreferences>) => {
     setPrefs((prev) => {
       const next = { ...prev, ...patch };
@@ -181,6 +242,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         continueWatching,
         bookmarks,
         watchedEpisodes,
+        episodeProgress,
         prefs,
         upsertContinueWatching,
         removeContinueWatching,
@@ -192,6 +254,10 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         getBookmark,
         markEpisodeWatched,
         isEpisodeWatched,
+        setEpisodeProgress,
+        getEpisodeProgress,
+        exportLibrary,
+        importLibrary,
         updatePrefs,
       }}
     >

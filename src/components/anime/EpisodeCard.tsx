@@ -15,6 +15,7 @@ interface EpisodeCardProps {
   streamTitle?: string | null;
   streamThumbnail?: string | null;
   fallbackImage: string;
+  progressPct?: number;
   hideSpoilers?: boolean;
   compact?: boolean;
 }
@@ -28,6 +29,7 @@ export function EpisodeCard({
   streamTitle,
   streamThumbnail,
   fallbackImage,
+  progressPct,
   hideSpoilers = false,
   compact = false,
 }: EpisodeCardProps) {
@@ -35,13 +37,17 @@ export function EpisodeCard({
     epMeta?.title ||
     streamTitle?.replace(/^Episode\s*\d+\s*[-:]?\s*/i, "") ||
     `Episode ${episode}`;
+  const clampedProgress =
+    typeof progressPct === "number" && progressPct > 1
+      ? Math.min(100, Math.round(progressPct))
+      : 0;
 
   if (compact) {
     return (
       <Link
         href={`/watch/${animeId}/${episode}`}
         prefetch={false}
-        className={`group relative rounded-2xl p-3 border transition-all flex flex-col justify-between gap-1.5 ${
+        className={`group relative overflow-hidden rounded-2xl p-3 border transition-all flex flex-col justify-between gap-1.5 ${
           active
             ? "bg-gradient-to-r from-[#ff6b9d]/30 to-[#a78bfa]/25 border-[#ff6b9d]/60 text-white"
             : watched
@@ -50,9 +56,16 @@ export function EpisodeCard({
         }`}
       >
         <div className="flex items-center justify-between gap-1">
-          <span className="font-display text-sm font-bold">EP {episode}</span>
+          <div className="flex items-center gap-1 min-w-0">
+            <span className="font-display text-sm font-bold">EP {episode}</span>
+            {epMeta?.isFiller && (
+              <span className="px-1 py-0.5 rounded bg-amber-500/20 text-[9px] font-semibold uppercase text-amber-300">
+                Filler
+              </span>
+            )}
+          </div>
           <Play
-            className={`h-3.5 w-3.5 text-[#ff6b9d] ${
+            className={`h-3.5 w-3.5 text-[#ff6b9d] shrink-0 ${
               active ? "opacity-100 fill-[#ff6b9d]" : "opacity-70 group-hover:opacity-100"
             }`}
           />
@@ -62,6 +75,14 @@ export function EpisodeCard({
         )}
         {watched && (
           <span className="text-[10px] font-medium text-[#ff6b9d]">Watched</span>
+        )}
+        {clampedProgress > 0 && (
+          <span className="absolute inset-x-0 bottom-0 h-1 bg-white/10">
+            <span
+              className="block h-full bg-gradient-to-r from-[#ff6b9d] to-[#a78bfa]"
+              style={{ width: `${clampedProgress}%` }}
+            />
+          </span>
         )}
       </Link>
     );
@@ -105,6 +126,14 @@ export function EpisodeCard({
         >
           <Play className="h-6 w-6 text-white fill-white drop-shadow-md" />
         </span>
+        {clampedProgress > 0 && (
+          <div className="absolute inset-x-0 bottom-0 h-1 bg-black/60">
+            <div
+              className="h-full bg-gradient-to-r from-[#ff6b9d] to-[#a78bfa]"
+              style={{ width: `${clampedProgress}%` }}
+            />
+          </div>
+        )}
       </div>
 
       {/* Title, Overview, CC & Air Date */}
@@ -139,6 +168,16 @@ export function EpisodeCard({
             <Captions className="h-3.5 w-3.5" />
             {watched && (
               <span className="text-[#ff6b9d] font-semibold">Watched</span>
+            )}
+            {epMeta?.isFiller && (
+              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-[9px] font-semibold uppercase text-amber-300">
+                Filler
+              </span>
+            )}
+            {epMeta?.isRecap && (
+              <span className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-400/30 text-[9px] font-semibold uppercase text-violet-300">
+                Recap
+              </span>
             )}
           </span>
           {airDateLabel && <span>{airDateLabel}</span>}

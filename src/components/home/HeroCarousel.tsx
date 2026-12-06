@@ -132,6 +132,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                     <Link
                       key={g}
                       href={`/browse?genre=${encodeURIComponent(g)}`}
+                      prefetch={false}
                       className="px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 text-xs text-slate-200 hover:border-[#ff6b9d]/50 hover:text-white transition-colors backdrop-blur-md"
                     >
                       {g}
@@ -148,6 +149,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <Link
                   href={`/watch/${current.id}/1`}
+                  prefetch={false}
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-full sakura-gradient-btn text-sm font-semibold text-white"
                 >
                   <Play className="h-4 w-4 fill-white" />
@@ -155,6 +157,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                 </Link>
                 <Link
                   href={`/anime/${current.id}`}
+                  prefetch={false}
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-full glass-pill text-sm font-semibold text-white hover:border-[#ff6b9d]/50 transition-colors"
                 >
                   <Info className="h-4 w-4 text-[#ff6b9d]" />
@@ -194,6 +197,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
           <div className="flex flex-col items-start lg:items-end gap-4">
             <Link
               href={`/anime/${current.id}`}
+              prefetch={false}
               className="hidden lg:block w-44 aspect-[3/4.2] rounded-3xl overflow-hidden border border-white/20 shadow-2xl glass-card hover:-translate-y-1 transition-transform"
             >
               <img

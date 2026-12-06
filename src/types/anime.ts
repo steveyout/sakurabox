@@ -260,9 +260,19 @@ export interface PlayerPreferences {
   autoPlay: boolean;
   autoNext: boolean;
   autoSkipIntro: boolean;
+  autoSkipOutro: boolean;
   ambientMode: boolean;
   subtitleSize: "sm" | "md" | "lg";
+  subtitleColor: "white" | "yellow" | "cyan" | "pink";
+  subtitleBgOpacity: "none" | "low" | "medium" | "high";
+  subtitlePosition: "bottom" | "raised";
   anilistAutoSync: boolean;
+}
+
+export interface EpisodeProgressRecord {
+  timestamp: number;
+  duration: number;
+  updatedAt: number;
 }
 
 export interface AniListViewer {
@@ -293,4 +303,6 @@ export interface EpisodeMeta {
   airDate: string | null;
   runtime: number | null;
   rating: string | null;
+  isFiller?: boolean;
+  isRecap?: boolean;
 }

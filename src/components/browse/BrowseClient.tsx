@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { ANILIST_GENRES, searchAnime } from "@/lib/anilist";
@@ -66,6 +66,7 @@ export function BrowseClient({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showFilters, setShowFilters] = useState(true);
+  const hasMountedRef = useRef(false);
 
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 30 }, (_, i) => String(currentYear + 1 - i));
@@ -101,8 +102,13 @@ export function BrowseClient({
     [query, selectedGenres, season, year, format, status, sort]
   );
 
-  // Sync URL + refetch on filter changes (debounced for query)
+  // Sync URL + refetch on filter changes (debounced for query; skip initial duplicate fetch if SSR already provided data)
   useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      if (initialMedia.length > 0) return;
+    }
+
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     if (selectedGenres.length) params.set("genre", selectedGenres.join(","));
@@ -119,7 +125,7 @@ export function BrowseClient({
       void fetchFiltered(1, false);
     }, 260);
     return () => clearTimeout(timer);
-  }, [query, selectedGenres, season, year, format, status, sort, router, fetchFiltered]);
+  }, [query, selectedGenres, season, year, format, status, sort, router, fetchFiltered, initialMedia.length]);
 
   const toggleGenre = (genre: string) => {
     setSelectedGenres((prev) =>

@@ -33,7 +33,7 @@ export function AnimeCard({ anime, index = 0, badgeText }: AnimeCardProps) {
       className="group relative flex flex-col rounded-2xl glass-card overflow-hidden hover:-translate-y-1.5"
     >
       <div className="keep-dark relative aspect-[3/4.3] w-full overflow-hidden bg-slate-900/70">
-        <Link href={`/anime/${anime.id}`} className="block w-full h-full">
+        <Link href={`/anime/${anime.id}`} prefetch={false} className="block w-full h-full">
           <img
             src={cover}
             alt={title}
@@ -63,6 +63,7 @@ export function AnimeCard({ anime, index = 0, badgeText }: AnimeCardProps) {
         <div className="card-reveal-actions absolute bottom-2.5 inset-x-2.5 flex items-center justify-between gap-2">
           <Link
             href={`/watch/${anime.id}/1`}
+            prefetch={false}
             className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl sakura-gradient-btn text-xs font-semibold text-white"
           >
             <Play className="h-3.5 w-3.5 fill-white" />
@@ -87,7 +88,7 @@ export function AnimeCard({ anime, index = 0, badgeText }: AnimeCardProps) {
         </div>
       </div>
 
-      <Link href={`/anime/${anime.id}`} className="p-3 flex-1 flex flex-col justify-between gap-1.5">
+      <Link href={`/anime/${anime.id}`} prefetch={false} className="p-3 flex-1 flex flex-col justify-between gap-1.5">
         <h3 className="font-display text-sm font-semibold text-white line-clamp-2 leading-snug group-hover:text-[#ff6b9d] transition-colors">
           {title}
         </h3>

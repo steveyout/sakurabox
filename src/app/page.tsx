@@ -1,4 +1,5 @@
 import React from "react";
+import { unstable_noStore as noStore } from "next/cache";
 import { getHomeData } from "@/lib/anilist";
 import { HeroCarousel } from "@/components/home/HeroCarousel";
 import { ContinueWatchingRail } from "@/components/home/ContinueWatchingRail";
@@ -20,6 +21,8 @@ export default async function HomePage() {
   }
 
   if (!homeData) {
+    // Never cache an error screen in Next.js ISR
+    noStore();
     return (
       <div className="mx-auto max-w-4xl px-4 pt-36 text-center space-y-4">
         <div className="glass-panel rounded-3xl p-8">

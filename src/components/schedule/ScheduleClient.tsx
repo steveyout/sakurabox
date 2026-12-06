@@ -114,6 +114,7 @@ export function ScheduleClient({ items }: ScheduleClientProps) {
               >
                 <Link
                   href={`/anime/${anime.id}`}
+                  prefetch={false}
                   className="h-24 w-17 rounded-xl overflow-hidden shrink-0 bg-slate-900"
                 >
                   <img
@@ -141,7 +142,7 @@ export function ScheduleClient({ items }: ScheduleClientProps) {
                     </span>
                   </div>
 
-                  <Link href={`/anime/${anime.id}`} className="block">
+                  <Link href={`/anime/${anime.id}`} prefetch={false} className="block">
                     <h2 className="font-display text-sm font-bold text-white line-clamp-2 group-hover:text-[#ff6b9d] transition-colors">
                       {title}
                     </h2>
@@ -160,6 +161,7 @@ export function ScheduleClient({ items }: ScheduleClientProps) {
 
                     <Link
                       href={`/watch/${anime.id}/${slot.episode}`}
+                      prefetch={false}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl sakura-gradient-btn text-[11px] font-semibold text-white"
                     >
                       <Play className="h-3 w-3 fill-white" />

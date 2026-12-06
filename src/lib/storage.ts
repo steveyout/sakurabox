@@ -1,6 +1,7 @@
 import type {
   BookmarkItem,
   ContinueWatchingItem,
+  EpisodeProgressRecord,
   PlayerPreferences,
 } from "@/types/anime";
 
@@ -8,6 +9,7 @@ const KEYS = {
   CONTINUE: "sakura_box_continue_watching_v1",
   BOOKMARKS: "sakura_box_bookmarks_v1",
   WATCHED: "sakura_box_watched_episodes_v1",
+  PROGRESS: "sakura_box_episode_progress_v1",
   PREFS: "sakura_box_player_prefs_v1",
 };
 
@@ -17,8 +19,12 @@ export const DEFAULT_PLAYER_PREFS: PlayerPreferences = {
   autoPlay: true,
   autoNext: true,
   autoSkipIntro: false,
+  autoSkipOutro: false,
   ambientMode: true,
   subtitleSize: "md",
+  subtitleColor: "white",
+  subtitleBgOpacity: "medium",
+  subtitlePosition: "bottom",
   anilistAutoSync: true,
 };
 
@@ -79,4 +85,87 @@ export function loadPlayerPrefs(): PlayerPreferences {
 
 export function savePlayerPrefs(prefs: PlayerPreferences): void {
   safeWrite(KEYS.PREFS, prefs);
+}
+
+export function loadEpisodeProgress(): Record<string, EpisodeProgressRecord> {
+  return safeRead<Record<string, EpisodeProgressRecord>>(KEYS.PROGRESS, {});
+}
+
+export function saveEpisodeProgress(
+  map: Record<string, EpisodeProgressRecord>
+): void {
+  const entries = Object.entries(map);
+  if (entries.length > 500) {
+    entries.sort((a, b) => b[1].updatedAt - a[1].updatedAt);
+    safeWrite(KEYS.PROGRESS, Object.fromEntries(entries.slice(0, 500)));
+    return;
+  }
+  safeWrite(KEYS.PROGRESS, map);
+}
+
+export interface LibraryBackupPayload {
+  version: 1;
+  exportedAt: string;
+  continueWatching: ContinueWatchingItem[];
+  bookmarks: BookmarkItem[];
+  watchedEpisodes: Record<number, number[]>;
+  episodeProgress: Record<string, EpisodeProgressRecord>;
+  prefs: PlayerPreferences;
+}
+
+export function exportAllLibraryData(): LibraryBackupPayload {
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    continueWatching: loadContinueWatching(),
+    bookmarks: loadBookmarks(),
+    watchedEpisodes: loadWatchedEpisodes(),
+    episodeProgress: loadEpisodeProgress(),
+    prefs: loadPlayerPrefs(),
+  };
+}
+
+export function importAllLibraryData(
+  raw: unknown
+): LibraryBackupPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Partial<LibraryBackupPayload>;
+
+  const nextContinue = Array.isArray(obj.continueWatching)
+    ? obj.continueWatching
+    : loadContinueWatching();
+  const nextBookmarks = Array.isArray(obj.bookmarks)
+    ? obj.bookmarks
+    : loadBookmarks();
+  const nextWatched =
+    obj.watchedEpisodes && typeof obj.watchedEpisodes === "object"
+      ? obj.watchedEpisodes
+      : loadWatchedEpisodes();
+  const nextProgress =
+    obj.episodeProgress && typeof obj.episodeProgress === "object"
+      ? obj.episodeProgress
+      : loadEpisodeProgress();
+  const nextPrefs: PlayerPreferences =
+    obj.prefs && typeof obj.prefs === "object"
+      ? { ...DEFAULT_PLAYER_PREFS, ...obj.prefs }
+      : loadPlayerPrefs();
+
+  saveContinueWatching(nextContinue);
+  saveBookmarks(nextBookmarks);
+  saveWatchedEpisodes(nextWatched);
+  saveEpisodeProgress(nextProgress);
+  savePlayerPrefs(nextPrefs);
+
+  return {
+    version: 1,
+    exportedAt:
+      typeof obj.exportedAt === "string"
+        ? obj.exportedAt
+        : new Date().toISOString(),
+    continueWatching: nextContinue,
+    bookmarks: nextBookmarks,
+    watchedEpisodes: nextWatched,
+    episodeProgress: nextProgress,
+    prefs: nextPrefs,
+  };
 }

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Hls from "hls.js";
 import {
   Captions,
+  Cast,
   Check,
   ChevronRight,
   HelpCircle,
@@ -31,6 +32,11 @@ interface VttCue {
   start: number;
   end: number;
   text: string;
+}
+
+interface RemoteVideoElement extends HTMLVideoElement {
+  webkitShowPlaybackTargetPicker?: () => void;
+  webkitCurrentPlaybackTargetIsWireless?: boolean;
 }
 
 function parseTimestamp(ts: string): number {
@@ -89,6 +95,7 @@ interface SakuraPlayerProps {
   subtitles: StreamSubtitle[];
   skipSegments?: SkipSegment[];
   autoSkipIntro?: boolean;
+  autoSkipOutro?: boolean;
   poster?: string;
   accentColor?: string | null;
   title: string;
@@ -106,6 +113,12 @@ interface SakuraPlayerProps {
   autoNext: boolean;
   subtitleSize: "sm" | "md" | "lg";
   onChangeSubtitleSize: (size: "sm" | "md" | "lg") => void;
+  subtitleColor: "white" | "yellow" | "cyan" | "pink";
+  onChangeSubtitleColor: (color: "white" | "yellow" | "cyan" | "pink") => void;
+  subtitleBgOpacity: "none" | "low" | "medium" | "high";
+  onChangeSubtitleBgOpacity: (opacity: "none" | "low" | "medium" | "high") => void;
+  subtitlePosition: "bottom" | "raised";
+  onChangeSubtitlePosition: (pos: "bottom" | "raised") => void;
   onProgress?: (currentTime: number, duration: number) => void;
   onStreamFailure?: () => void;
   loadingStream: boolean;
@@ -119,6 +132,7 @@ export function SakuraPlayer({
   subtitles,
   skipSegments = [],
   autoSkipIntro = false,
+  autoSkipOutro = false,
   poster,
   accentColor,
   title,
@@ -136,6 +150,12 @@ export function SakuraPlayer({
   autoNext,
   subtitleSize,
   onChangeSubtitleSize,
+  subtitleColor,
+  onChangeSubtitleColor,
+  subtitleBgOpacity,
+  onChangeSubtitleBgOpacity,
+  subtitlePosition,
+  onChangeSubtitlePosition,
   onProgress,
   onStreamFailure,
   loadingStream,
@@ -189,6 +209,12 @@ export function SakuraPlayer({
 
   // Auto-next countdown
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
+
+  // Cast / AirPlay state
+  const [canCast, setCanCast] = useState(false);
+  const [isRemoteCasting, setIsRemoteCasting] = useState(false);
+  const [castHint, setCastHint] = useState<string | null>(null);
+  const castHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeSource = sources[activeSourceIndex] || sources[0] || null;
 
@@ -379,6 +405,120 @@ export function SakuraPlayer({
     return attachDialogBehavior(shortcutsDialogRef.current);
   }, []);
 
+  // Cast / AirPlay availability & session sync
+  useEffect(() => {
+    const video = videoRef.current as RemoteVideoElement | null;
+    if (!video) return;
+
+    let cancelled = false;
+    let watchId: number | undefined;
+    const cleanups: Array<() => void> = [];
+
+    if (typeof video.webkitShowPlaybackTargetPicker === "function") {
+      void Promise.resolve().then(() => {
+        if (!cancelled) setCanCast(true);
+      });
+      const onAvailability = (e: Event) => {
+        const ev = e as Event & { availability?: string };
+        if (ev.availability) {
+          setCanCast(ev.availability === "available");
+        }
+      };
+      const onWireless = () => {
+        setIsRemoteCasting(Boolean(video.webkitCurrentPlaybackTargetIsWireless));
+      };
+      video.addEventListener("webkitplaybacktargetavailabilitychanged", onAvailability);
+      video.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", onWireless);
+      cleanups.push(() => {
+        video.removeEventListener("webkitplaybacktargetavailabilitychanged", onAvailability);
+        video.removeEventListener("webkitcurrentplaybacktargetiswirelesschanged", onWireless);
+      });
+    } else if (video.remote && typeof video.remote.prompt === "function") {
+      const remote = video.remote;
+      void Promise.resolve().then(() => {
+        if (!cancelled) setCanCast(true);
+      });
+      if (typeof remote.watchAvailability === "function") {
+        remote
+          .watchAvailability((available) => {
+            if (!cancelled && available) setCanCast(true);
+          })
+          .then((id) => {
+            watchId = id;
+          })
+          .catch(() => {
+            // Browser does not support background availability probing; keep button enabled
+          });
+      }
+      const syncRemoteState = () => {
+        setIsRemoteCasting(
+          remote.state === "connected" || remote.state === "connecting"
+        );
+      };
+      remote.addEventListener?.("connecting", syncRemoteState);
+      remote.addEventListener?.("connect", syncRemoteState);
+      remote.addEventListener?.("disconnect", syncRemoteState);
+      cleanups.push(() => {
+        remote.removeEventListener?.("connecting", syncRemoteState);
+        remote.removeEventListener?.("connect", syncRemoteState);
+        remote.removeEventListener?.("disconnect", syncRemoteState);
+        if (watchId !== undefined) {
+          void remote.cancelWatchAvailability?.(watchId).catch(() => {});
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      for (const fn of cleanups) fn();
+      if (castHintTimerRef.current) clearTimeout(castHintTimerRef.current);
+    };
+  }, []);
+
+  const showCastHint = useCallback((msg: string) => {
+    setCastHint(msg);
+    if (castHintTimerRef.current) clearTimeout(castHintTimerRef.current);
+    castHintTimerRef.current = setTimeout(() => {
+      setCastHint(null);
+    }, 4500);
+  }, []);
+
+  const handleCast = useCallback(async () => {
+    const video = videoRef.current as RemoteVideoElement | null;
+    if (!video) return;
+
+    if (typeof video.webkitShowPlaybackTargetPicker === "function") {
+      try {
+        video.webkitShowPlaybackTargetPicker();
+        return;
+      } catch {
+        showCastHint("Unable to open AirPlay picker in this browser.");
+        return;
+      }
+    }
+
+    if (video.remote && typeof video.remote.prompt === "function") {
+      try {
+        await video.remote.prompt();
+        return;
+      } catch (err) {
+        const name = err instanceof Error ? err.name : "";
+        if (name === "NotFoundError") {
+          showCastHint(
+            "No Cast or AirPlay TV found on your network. Check Wi-Fi or use Chrome Cast."
+          );
+        } else if (name !== "AbortError") {
+          showCastHint(
+            "Remote casting is unavailable here. Use your browser's Cast menu or Safari AirPlay."
+          );
+        }
+        return;
+      }
+    }
+
+    showCastHint("Use Chrome's Cast menu or Safari AirPlay to cast to your TV.");
+  }, [showCastHint]);
+
   // Auto-next countdown
   useEffect(() => {
     if (nextCountdown === null) return;
@@ -551,6 +691,10 @@ export function SakuraPlayer({
             handleSkipActiveSegment();
           }
           break;
+        case "c":
+          e.preventDefault();
+          void handleCast();
+          break;
         case "?":
           e.preventDefault();
           shortcutsDialogRef.current?.showModal();
@@ -573,6 +717,7 @@ export function SakuraPlayer({
     onPrevEpisode,
     activeSkipSegment,
     handleSkipActiveSegment,
+    handleCast,
     bumpControls,
   ]);
 
@@ -607,6 +752,33 @@ export function SakuraPlayer({
       ? "text-lg sm:text-2xl"
       : "text-base sm:text-xl";
 
+  const captionColorClass =
+    subtitleColor === "yellow"
+      ? "text-amber-300"
+      : subtitleColor === "cyan"
+      ? "text-cyan-300"
+      : subtitleColor === "pink"
+      ? "text-pink-300"
+      : "text-white";
+
+  const captionBgClass =
+    subtitleBgOpacity === "none"
+      ? "bg-transparent [text-shadow:0_2px_6px_rgba(0,0,0,0.95),0_0_2px_rgba(0,0,0,1)]"
+      : subtitleBgOpacity === "low"
+      ? "bg-black/40 backdrop-blur-xs"
+      : subtitleBgOpacity === "high"
+      ? "bg-black/90 backdrop-blur-md"
+      : "bg-black/70 backdrop-blur-md";
+
+  const captionBottomClass =
+    subtitlePosition === "raised"
+      ? controlsVisible
+        ? "bottom-26 sm:bottom-32"
+        : "bottom-14 sm:bottom-20"
+      : controlsVisible
+      ? "bottom-20 sm:bottom-24"
+      : "bottom-6 sm:bottom-10";
+
   const playedPct = duration > 0 ? (currentTime / duration) * 100 : 0;
   const bufferedPct = duration > 0 ? (bufferedEnd / duration) * 100 : 0;
 
@@ -638,6 +810,8 @@ export function SakuraPlayer({
           ref={videoRef}
           poster={poster}
           playsInline
+          disableRemotePlayback={false}
+          {...({ "x-webkit-airplay": "allow" } as Record<string, string>)}
           onClick={() => {
             if (openMenu) {
               setOpenMenu(null);
@@ -688,6 +862,23 @@ export function SakuraPlayer({
                 }
               }
             }
+            if (autoSkipOutro && skipSegments.length > 0) {
+              const seg = skipSegments.find(
+                (s) =>
+                  (s.type === "outro" || s.type === "post_credits") &&
+                  nowTime >= s.start &&
+                  nowTime < s.end - 1
+              );
+              if (seg) {
+                const segKey = `${seg.type}-${seg.start}`;
+                if (!autoSkippedKeysRef.current.has(segKey)) {
+                  autoSkippedKeysRef.current.add(segKey);
+                  video.currentTime = Math.min(video.duration || seg.end, seg.end);
+                  setCurrentTime(video.currentTime);
+                  return;
+                }
+              }
+            }
             setCurrentTime(nowTime);
             if (video.buffered.length > 0) {
               setBufferedEnd(video.buffered.end(video.buffered.length - 1));
@@ -712,21 +903,36 @@ export function SakuraPlayer({
             if (activeSource) onStreamFailure?.();
           }}
           className="h-full w-full object-contain bg-black"
-        />
+        >
+          {isRemoteCasting && selectedSubIdx >= 0 && subtitles[selectedSubIdx] && (
+            <track
+              kind="subtitles"
+              default
+              src={`/api/subtitle?url=${encodeURIComponent(subtitles[selectedSubIdx].url)}`}
+              label={subtitles[selectedSubIdx].label}
+              srcLang={subtitles[selectedSubIdx].language || "en"}
+            />
+          )}
+        </video>
 
         {/* Custom Subtitles Overlay */}
         {activeCaptionText && (
           <div
             aria-live="off"
-            className={`pointer-events-none absolute inset-x-4 flex justify-center transition-all duration-200 ${
-              controlsVisible ? "bottom-20 sm:bottom-24" : "bottom-6 sm:bottom-10"
-            }`}
+            className={`pointer-events-none absolute inset-x-4 flex justify-center transition-all duration-200 ${captionBottomClass}`}
           >
             <div
-              className={`px-3.5 py-1.5 rounded-xl bg-black/70 backdrop-blur-md text-white font-semibold text-center whitespace-pre-line shadow-lg max-w-[90%] leading-snug ${captionFontSize}`}
+              className={`px-3.5 py-1.5 rounded-xl font-semibold text-center whitespace-pre-line shadow-lg max-w-[90%] leading-snug ${captionBgClass} ${captionColorClass} ${captionFontSize}`}
             >
               {activeCaptionText}
             </div>
+          </div>
+        )}
+
+        {/* Cast / AirPlay Hint Toast */}
+        {castHint && (
+          <div className="absolute top-14 right-4 z-30 max-w-xs px-3.5 py-2 rounded-2xl bg-black/85 border border-[#ff6b9d]/40 text-xs text-slate-100 shadow-xl backdrop-blur-md">
+            {castHint}
           </div>
         )}
 
@@ -1075,6 +1281,25 @@ export function SakuraPlayer({
                 <PictureInPicture2 className="h-4 w-4" />
               </button>
 
+              {/* Cast / AirPlay */}
+              <button
+                type="button"
+                onClick={() => void handleCast()}
+                title={
+                  isRemoteCasting
+                    ? "Casting Active (C)"
+                    : canCast
+                    ? "Cast / AirPlay (C)"
+                    : "Cast to TV (C)"
+                }
+                aria-label="Cast or AirPlay"
+                className={`p-1.5 sm:p-2 rounded-xl hover:bg-white/10 cursor-pointer transition-colors ${
+                  isRemoteCasting ? "text-[#ff6b9d]" : "text-slate-300"
+                }`}
+              >
+                <Cast className="h-4 w-4" />
+              </button>
+
               {/* Fullscreen */}
               <button
                 type="button"
@@ -1091,8 +1316,8 @@ export function SakuraPlayer({
 
               {/* Popover Menus */}
               {openMenu === "captions" && (
-                <div className="absolute right-0 bottom-12 w-56 glass-panel-strong rounded-2xl p-2 space-y-1 z-30">
-                  <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="absolute right-0 bottom-12 w-64 glass-panel-strong rounded-2xl p-2.5 space-y-1.5 z-30">
+                  <p className="px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Subtitles
                   </p>
                   <button
@@ -1106,7 +1331,7 @@ export function SakuraPlayer({
                     <span>Off</span>
                     {selectedSubIdx === -1 && <Check className="h-3.5 w-3.5 text-[#ff6b9d]" />}
                   </button>
-                  <div className="max-h-40 overflow-y-auto sakura-scroll space-y-0.5">
+                  <div className="max-h-36 overflow-y-auto sakura-scroll space-y-0.5">
                     {subtitles.map((sub, i) => (
                       <button
                         key={sub.id}
@@ -1124,23 +1349,102 @@ export function SakuraPlayer({
                       </button>
                     ))}
                   </div>
-                  <div className="pt-1.5 mt-1 border-t border-white/10 flex items-center justify-between px-2">
-                    <span className="text-[11px] text-slate-400">Size</span>
-                    <div className="flex gap-1">
-                      {(["sm", "md", "lg"] as const).map((sz) => (
-                        <button
-                          key={sz}
-                          type="button"
-                          onClick={() => onChangeSubtitleSize(sz)}
-                          className={`px-2 py-0.5 rounded-lg text-[11px] uppercase cursor-pointer ${
-                            subtitleSize === sz
-                              ? "bg-[#ff6b9d]/30 text-white"
-                              : "bg-white/5 text-slate-400"
-                          }`}
-                        >
-                          {sz}
-                        </button>
-                      ))}
+                  <div className="pt-2 mt-1 border-t border-white/10 space-y-2 px-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-400">Size</span>
+                      <div className="flex gap-1">
+                        {(["sm", "md", "lg"] as const).map((sz) => (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => onChangeSubtitleSize(sz)}
+                            className={`px-2 py-0.5 rounded-lg text-[11px] uppercase cursor-pointer ${
+                              subtitleSize === sz
+                                ? "bg-[#ff6b9d]/30 text-white"
+                                : "bg-white/5 text-slate-400"
+                            }`}
+                          >
+                            {sz}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-400">Color</span>
+                      <div className="flex gap-1.5">
+                        {(
+                          [
+                            { id: "white", dot: "bg-white" },
+                            { id: "yellow", dot: "bg-amber-300" },
+                            { id: "cyan", dot: "bg-cyan-300" },
+                            { id: "pink", dot: "bg-pink-300" },
+                          ] as const
+                        ).map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => onChangeSubtitleColor(c.id)}
+                            aria-label={`Subtitle color ${c.id}`}
+                            className={`h-5 w-5 rounded-full flex items-center justify-center border cursor-pointer ${
+                              subtitleColor === c.id
+                                ? "border-[#ff6b9d] scale-110"
+                                : "border-white/20 opacity-80"
+                            }`}
+                          >
+                            <span className={`h-3 w-3 rounded-full ${c.dot}`} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-400">Background</span>
+                      <div className="flex gap-1">
+                        {(
+                          [
+                            { id: "none", label: "Off" },
+                            { id: "low", label: "Low" },
+                            { id: "medium", label: "Med" },
+                            { id: "high", label: "High" },
+                          ] as const
+                        ).map((bg) => (
+                          <button
+                            key={bg.id}
+                            type="button"
+                            onClick={() => onChangeSubtitleBgOpacity(bg.id)}
+                            className={`px-1.5 py-0.5 rounded-lg text-[10px] cursor-pointer ${
+                              subtitleBgOpacity === bg.id
+                                ? "bg-[#ff6b9d]/30 text-white"
+                                : "bg-white/5 text-slate-400"
+                            }`}
+                          >
+                            {bg.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-400">Position</span>
+                      <div className="flex gap-1">
+                        {(
+                          [
+                            { id: "bottom", label: "Bottom" },
+                            { id: "raised", label: "Raised" },
+                          ] as const
+                        ).map((pos) => (
+                          <button
+                            key={pos.id}
+                            type="button"
+                            onClick={() => onChangeSubtitlePosition(pos.id)}
+                            className={`px-2 py-0.5 rounded-lg text-[10px] cursor-pointer ${
+                              subtitlePosition === pos.id
+                                ? "bg-[#ff6b9d]/30 text-white"
+                                : "bg-white/5 text-slate-400"
+                            }`}
+                          >
+                            {pos.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1272,6 +1576,7 @@ export function SakuraPlayer({
               ["A", "Ambient Glow"],
               ["N / P", "Next / Prev Episode"],
               ["S", "Skip Intro / Outro"],
+              ["C", "Cast / AirPlay"],
               ["?", "Shortcuts Help"],
             ].map(([key, desc]) => (
               <div

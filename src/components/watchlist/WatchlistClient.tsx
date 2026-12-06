@@ -1,17 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import {
   Bookmark,
   Clock,
+  Download,
   LogIn,
   Play,
   RefreshCw,
   Star,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLibrary } from "@/context/LibraryContext";
@@ -32,10 +34,44 @@ export function WatchlistClient() {
     removeContinueWatching,
     clearHistory,
     removeBookmark,
+    exportLibrary,
+    importLibrary,
   } = useLibrary();
 
   const [tab, setTab] = useState<TabId>("continue");
   const [anilistFilter, setAnilistFilter] = useState<string>("ALL");
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const handleExportBackup = () => {
+    const payload = exportLibrary();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `sakurabox-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupNotice("Exported your library & watch progress backup.");
+  };
+
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as unknown;
+      const ok = importLibrary(parsed);
+      setBackupNotice(
+        ok ? "Backup restored successfully!" : "Invalid backup file format."
+      );
+    } catch {
+      setBackupNotice("Unable to read backup file.");
+    }
+  };
 
   const filteredAniList = entries.filter(
     (e) => anilistFilter === "ALL" || e.status === anilistFilter
@@ -162,17 +198,57 @@ export function WatchlistClient() {
           })}
         </div>
 
-        {tab === "continue" && continueWatching.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={clearHistory}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl glass-pill text-xs text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+            onClick={handleExportBackup}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl glass-pill text-xs font-medium text-slate-200 hover:text-white cursor-pointer"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            Clear History
+            <Download className="h-3.5 w-3.5 text-[#ff6b9d]" />
+            Export Backup
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl glass-pill text-xs font-medium text-slate-200 hover:text-white cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5 text-[#a78bfa]" />
+            Import Backup
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json"
+            onChange={(e) => void handleImportBackup(e)}
+            className="sr-only"
+            aria-label="Import SakuraBox JSON backup"
+          />
+
+          {tab === "continue" && continueWatching.length > 0 && (
+            <button
+              type="button"
+              onClick={clearHistory}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl glass-pill text-xs text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear History
+            </button>
+          )}
+        </div>
       </div>
+
+      {backupNotice && (
+        <div className="glass-panel rounded-2xl px-4 py-2.5 border-[#ff6b9d]/30 text-xs text-slate-200 flex items-center justify-between gap-2">
+          <span>{backupNotice}</span>
+          <button
+            type="button"
+            onClick={() => setBackupNotice(null)}
+            className="text-slate-400 hover:text-white cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Continue Watching Tab */}
       {tab === "continue" && (
@@ -204,6 +280,7 @@ export function WatchlistClient() {
                   >
                     <Link
                       href={`/watch/${item.anilistId}/${item.episode}`}
+                      prefetch={false}
                       className="relative aspect-video bg-slate-900 group"
                     >
                       <img
@@ -226,6 +303,7 @@ export function WatchlistClient() {
                     <div className="p-3.5 flex items-center justify-between gap-2">
                       <Link
                         href={`/watch/${item.anilistId}/${item.episode}`}
+                        prefetch={false}
                         className="min-w-0 flex-1"
                       >
                         <p className="font-display text-sm font-bold text-white truncate hover:text-[#ff6b9d]">
@@ -273,6 +351,7 @@ export function WatchlistClient() {
                 >
                   <Link
                     href={`/anime/${bm.anilistId}`}
+                    prefetch={false}
                     className="relative aspect-[3/4.3] bg-slate-900"
                   >
                     <img
@@ -287,6 +366,7 @@ export function WatchlistClient() {
                   <div className="p-3 flex-1 flex flex-col justify-between gap-2">
                     <Link
                       href={`/anime/${bm.anilistId}`}
+                      prefetch={false}
                       className="font-display text-xs sm:text-sm font-semibold text-white line-clamp-2 hover:text-[#ff6b9d]"
                     >
                       {bm.title}
@@ -294,6 +374,7 @@ export function WatchlistClient() {
                     <div className="flex items-center justify-between gap-1">
                       <Link
                         href={`/watch/${bm.anilistId}/1`}
+                        prefetch={false}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl sakura-gradient-btn text-[11px] font-semibold text-white"
                       >
                         <Play className="h-3 w-3 fill-white" />
@@ -370,6 +451,7 @@ export function WatchlistClient() {
                     >
                       <Link
                         href={`/anime/${entry.mediaId}`}
+                        prefetch={false}
                         className="relative aspect-[3/4.3] bg-slate-900"
                       >
                         <img
@@ -384,12 +466,14 @@ export function WatchlistClient() {
                       <div className="p-3 flex-1 flex flex-col justify-between gap-2">
                         <Link
                           href={`/anime/${entry.mediaId}`}
+                          prefetch={false}
                           className="font-display text-xs sm:text-sm font-semibold text-white line-clamp-2 hover:text-[#ff6b9d]"
                         >
                           {title}
                         </Link>
                         <Link
                           href={`/watch/${entry.mediaId}/${nextEp}`}
+                          prefetch={false}
                           className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl sakura-gradient-btn text-[11px] font-semibold text-white"
                         >
                           <Play className="h-3 w-3 fill-white" />
