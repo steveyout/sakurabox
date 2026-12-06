@@ -40,6 +40,7 @@ export function EpisodeCard({
     return (
       <Link
         href={`/watch/${animeId}/${episode}`}
+        prefetch={false}
         className={`group relative rounded-2xl p-3 border transition-all flex flex-col justify-between gap-1.5 ${
           active
             ? "bg-gradient-to-r from-[#ff6b9d]/30 to-[#a78bfa]/25 border-[#ff6b9d]/60 text-white"
@@ -74,6 +75,7 @@ export function EpisodeCard({
   return (
     <Link
       href={`/watch/${animeId}/${episode}`}
+      prefetch={false}
       className={`group flex gap-3 p-2 rounded-2xl border transition-all ${
         active
           ? "bg-gradient-to-r from-[#ff6b9d]/20 to-[#a78bfa]/15 border-[#ff6b9d]/55 text-white shadow-lg shadow-[#ff6b9d]/10"
