@@ -211,6 +211,7 @@ export function SakuraPlayer({
 
   // Auto-next countdown
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
+  const [dismissedSkipKeys, setDismissedSkipKeys] = useState<string[]>([]);
 
   // Cast / AirPlay state
   const [canCast, setCanCast] = useState(false);
@@ -227,6 +228,7 @@ export function SakuraPlayer({
     const t = setTimeout(() => {
       setUserSubOverride(undefined);
       setNextCountdown(null);
+      setDismissedSkipKeys([]);
     }, 0);
     return () => clearTimeout(t);
   }, [episode, activeSource?.url]);
@@ -561,14 +563,24 @@ export function SakuraPlayer({
     return () => clearTimeout(timer);
   }, [nextCountdown, onNextEpisode]);
 
-  const activeSkipSegment = useMemo(() => {
-    if (!skipSegments.length) return null;
-    return (
-      skipSegments.find(
-        (s) => currentTime >= s.start && currentTime < s.end - 0.5
-      ) || null
+  const validSkipSegments = useMemo(() => {
+    if (!skipSegments.length) return [];
+    if (duration <= 0) return skipSegments;
+    return skipSegments.filter(
+      (s) => s.start >= 0 && s.start < duration && s.end <= duration + 5
     );
-  }, [skipSegments, currentTime]);
+  }, [skipSegments, duration]);
+
+  const activeSkipSegment = useMemo(() => {
+    if (!validSkipSegments.length) return null;
+    return (
+      validSkipSegments.find((s) => {
+        const key = `${s.type}-${s.start}`;
+        if (dismissedSkipKeys.includes(key)) return false;
+        return currentTime >= s.start && currentTime < s.end - 0.5;
+      }) || null
+    );
+  }, [validSkipSegments, currentTime, dismissedSkipKeys]);
 
   const handleSkipActiveSegment = useCallback(() => {
     const video = videoRef.current;
@@ -964,21 +976,39 @@ export function SakuraPlayer({
           </div>
         )}
 
-        {/* IntroDB / AniSkip Floating Skip Button */}
+        {/* IntroDB Floating Skip Button */}
         {activeSkipSegment && !nextCountdown && (
-          <button
-            type="button"
-            onClick={handleSkipActiveSegment}
-            className={`absolute right-4 sm:right-6 z-20 inline-flex items-center gap-2 px-4 py-2 rounded-full sakura-gradient-btn text-xs sm:text-sm font-semibold text-white shadow-xl cursor-pointer transition-all duration-200 ${
+          <div
+            className={`absolute right-4 sm:right-6 z-20 flex items-center gap-1.5 transition-all duration-200 ${
               controlsVisible ? "bottom-20 sm:bottom-24" : "bottom-6 sm:bottom-8"
             }`}
           >
-            <SkipForward className="h-4 w-4" />
-            {activeSkipSegment.label}
-            <kbd className="hidden sm:inline-block rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] font-mono">
-              S
-            </kbd>
-          </button>
+            <button
+              type="button"
+              onClick={handleSkipActiveSegment}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full sakura-gradient-btn text-xs sm:text-sm font-semibold text-white shadow-xl cursor-pointer"
+            >
+              <SkipForward className="h-4 w-4" />
+              {activeSkipSegment.label}
+              <kbd className="hidden sm:inline-block rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] font-mono">
+                S
+              </kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const key = `${activeSkipSegment.type}-${activeSkipSegment.start}`;
+                setDismissedSkipKeys((prev) =>
+                  prev.includes(key) ? prev : [...prev, key]
+                );
+              }}
+              aria-label={`Dismiss ${activeSkipSegment.label}`}
+              title="Dismiss"
+              className="p-2 rounded-full bg-black/75 border border-white/15 text-slate-300 hover:text-white hover:bg-black/90 shadow-lg cursor-pointer backdrop-blur-md"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         )}
 
         {/* Centered Play / Pause Overlay Button */}
@@ -1134,7 +1164,7 @@ export function SakuraPlayer({
                 style={{ width: `${bufferedPct}%` }}
               />
               {duration > 0 &&
-                skipSegments.map((seg) => {
+                validSkipSegments.map((seg) => {
                   const left = Math.max(0, Math.min(100, (seg.start / duration) * 100));
                   const width = Math.max(
                     0.8,

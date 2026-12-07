@@ -28,17 +28,6 @@ interface IntroDbResponse {
   post_credits?: IntroDbSegmentRaw | null;
 }
 
-interface AniSkipResponse {
-  found?: boolean;
-  results?: Array<{
-    skipType?: string;
-    interval?: {
-      startTime?: number;
-      endTime?: number;
-    };
-  }>;
-}
-
 const LABELS: Record<SkipSegmentType, string> = {
   intro: "Skip Intro",
   recap: "Skip Recap",
@@ -92,7 +81,7 @@ export async function GET(req: NextRequest) {
   const segments: SkipSegment[] = [];
   let source: "introdb" | "aniskip" | null = null;
 
-  // 1. Primary: IntroDB API (uses IMDb ID + season + episode)
+  // IntroDB API only (uses IMDb ID + season + episode)
   if (imdbId) {
     const introDbUrl = `https://api.introdb.app/segments?imdb_id=${encodeURIComponent(imdbId)}&season=${season}&episode=${episodeNum}`;
     const introDbData = await fetchJsonWithTimeout<IntroDbResponse>(introDbUrl, 5000, 1800);
@@ -105,8 +94,11 @@ export async function GET(req: NextRequest) {
           raw &&
           typeof raw.start_sec === "number" &&
           typeof raw.end_sec === "number" &&
+          raw.start_sec >= 0 &&
           raw.end_sec > raw.start_sec
         ) {
+          const segLen = raw.end_sec - raw.start_sec;
+          if (segLen < 5 || segLen > 240) continue;
           segments.push({
             type: key,
             label: LABELS[key],
@@ -118,38 +110,6 @@ export async function GET(req: NextRequest) {
       }
       if (segments.length > 0) {
         source = "introdb";
-      }
-    }
-  }
-
-  // 2. Fallback: AniSkip API (uses MAL ID + AniList episode number)
-  if (segments.length === 0 && effectiveMalId) {
-    const aniSkipUrl = `https://api.aniskip.com/v2/skip-times/${effectiveMalId}/${ep}?types=op&types=ed&types=recap&episodeLength=0`;
-    const aniSkipData = await fetchJsonWithTimeout<AniSkipResponse>(aniSkipUrl, 5000, 1800);
-
-    if (aniSkipData?.found && Array.isArray(aniSkipData.results)) {
-      for (const r of aniSkipData.results) {
-        const start = r.interval?.startTime;
-        const end = r.interval?.endTime;
-        if (typeof start !== "number" || typeof end !== "number" || end <= start) continue;
-
-        let type: SkipSegmentType | null = null;
-        if (r.skipType === "op" || r.skipType === "mixed-op") type = "intro";
-        else if (r.skipType === "ed" || r.skipType === "mixed-ed") type = "outro";
-        else if (r.skipType === "recap") type = "recap";
-
-        if (type) {
-          segments.push({
-            type,
-            label: LABELS[type],
-            start,
-            end,
-            source: "aniskip",
-          });
-        }
-      }
-      if (segments.length > 0) {
-        source = "aniskip";
       }
     }
   }
