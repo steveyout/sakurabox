@@ -21,6 +21,7 @@ import { useLibrary } from "@/context/LibraryContext";
 import { SakuraPlayer } from "@/components/player/SakuraPlayer";
 import { SourceSelector } from "@/components/watch/SourceSelector";
 import { EpisodeCard } from "@/components/anime/EpisodeCard";
+import { ShareButton } from "@/components/ui/ShareButton";
 import {
   getAltTitle,
   getBestCover,
@@ -508,6 +509,12 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
         </div>
 
         <div className="flex items-center gap-2">
+          <ShareButton
+            compact
+            title={`${title} Episode ${episode} — SakuraBox`}
+            text={`Watch ${title} Episode ${episode} in HD Sub & Dub on SakuraBox`}
+            path={`/watch/${anime.id}/${episode}`}
+          />
           <button
             type="button"
             disabled={!hasPrevEpisode}

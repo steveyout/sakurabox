@@ -24,6 +24,7 @@ import { useLibrary } from "@/context/LibraryContext";
 import { TrailerModal } from "@/components/anime/TrailerModal";
 import { AnimeCarousel } from "@/components/anime/AnimeCarousel";
 import { EpisodeCard } from "@/components/anime/EpisodeCard";
+import { ShareButton } from "@/components/ui/ShareButton";
 import {
   formatCountdown,
   formatFormat,
@@ -281,6 +282,12 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                     Trailer
                   </button>
                 )}
+
+                <ShareButton
+                  title={`${title} — SakuraBox`}
+                  text={`Watch ${title} in HD Sub & Dub on SakuraBox`}
+                  path={`/anime/${anime.id}`}
+                />
 
                 {/* Local Watchlist Status */}
                 <div className="inline-flex items-center gap-1.5 glass-pill rounded-2xl px-3 py-1.5">
