@@ -42,6 +42,38 @@ interface WatchClientProps {
   episode: number;
 }
 
+function sanitizeTitleParam(raw: string): string {
+  return raw
+    .replace(/['’"`<>\\;|{}]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function formatPremiereDate(
+  startDate?: { year: number | null; month: number | null; day: number | null } | null
+): string | null {
+  if (!startDate?.year) return null;
+  if (!startDate.month) return String(startDate.year);
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+  const monthLabel = months[startDate.month - 1];
+  if (!monthLabel) return String(startDate.year);
+  if (startDate.day) return `${monthLabel} ${startDate.day}, ${startDate.year}`;
+  return `${monthLabel} ${startDate.year}`;
+}
+
 export function WatchClient({ anime, episode }: WatchClientProps) {
   const router = useRouter();
   const { authenticated, getEntryForMedia, syncMediaEntry } = useAuth();
@@ -79,6 +111,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
   const [epViewMode, setEpViewMode] = useState<"detailed" | "compact">("detailed");
   const [hideSpoilers, setHideSpoilers] = useState(false);
   const [hideFillers, setHideFillers] = useState(false);
+  const [forceCheckUnreleased, setForceCheckUnreleased] = useState(false);
   const [syncedEpisodeBadge, setSyncedEpisodeBadge] = useState<number | null>(null);
   const [selectedChunk, setSelectedChunk] = useState(() =>
     Math.floor((episode - 1) / 50)
@@ -125,6 +158,9 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
   const title = getDisplayTitle(anime.title);
   const altTitle = getAltTitle(anime.title);
   const cover = getBestCover(anime);
+  const isUnreleased =
+    anime.status === "NOT_YET_RELEASED" && !anime.streamingEpisodes?.length;
+  const premiereDateLabel = formatPremiereDate(anime.startDate);
 
   const totalEpisodes = useMemo(() => {
     if (anime.episodes && anime.episodes > 0) return anime.episodes;
@@ -132,8 +168,9 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
       return anime.nextAiringEpisode.episode - 1;
     }
     if (anime.streamingEpisodes?.length) return anime.streamingEpisodes.length;
+    if (isUnreleased) return 0;
     return Math.max(12, episode);
-  }, [anime, episode]);
+  }, [anime, episode, isUnreleased]);
 
   const savedEntry = continueWatching.find(
     (c) => c.anilistId === anime.id && c.episode === episode
@@ -178,13 +215,34 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     let cancelled = false;
     syncedAniListRef.current = false;
 
+    if (isUnreleased && !forceCheckUnreleased) {
+      const t = setTimeout(() => {
+        if (cancelled) return;
+        setSources([]);
+        setSubtitles([]);
+        setLoadingStream(false);
+        setStreamError(
+          premiereDateLabel
+            ? `This anime hasn't aired yet (Premieres ${premiereDateLabel}).`
+            : "This anime hasn't aired yet."
+        );
+      }, 0);
+      return () => {
+        cancelled = true;
+        clearTimeout(t);
+      };
+    }
+
+    const safeTitle = sanitizeTitleParam(title);
+    const safeAltTitle = altTitle ? sanitizeTitleParam(altTitle) : "";
+
     const params = new URLSearchParams({
       anilistId: String(anime.id),
       ep: String(episode),
       audio,
-      title,
+      title: safeTitle || title,
     });
-    if (altTitle) params.set("altTitle", altTitle);
+    if (safeAltTitle) params.set("altTitle", safeAltTitle);
     if (anime.idMal) params.set("malId", String(anime.idMal));
     if (selectedProvider) params.set("provider", selectedProvider);
     if (refreshCount > 0) params.set("refresh", "true");
@@ -291,7 +349,20 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     return () => {
       cancelled = true;
     };
-  }, [anime.id, anime.idMal, episode, audio, title, altTitle, selectedProvider, refreshCount, tryFailoverProvider]);
+  }, [
+    anime.id,
+    anime.idMal,
+    episode,
+    audio,
+    title,
+    altTitle,
+    selectedProvider,
+    refreshCount,
+    isUnreleased,
+    forceCheckUnreleased,
+    premiereDateLabel,
+    tryFailoverProvider,
+  ]);
 
   // Fetch IntroDB / AniSkip skip segments for this episode
   useEffect(() => {
@@ -608,6 +679,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
             onRefreshStream={() => {
               triedProvidersRef.current.clear();
               autoFailoverCountRef.current = 0;
+              setForceCheckUnreleased(true);
               setRefreshCount((c) => c + 1);
             }}
             loading={loadingStream}
@@ -764,7 +836,20 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
             </button>
           </div>
 
-          {epViewMode === "compact" ? (
+          {episodeList.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-10 text-xs text-slate-400 space-y-2">
+              <p className="font-medium text-slate-200">
+                {epFilter.trim()
+                  ? "No matching episodes found."
+                  : isUnreleased
+                  ? "No aired episodes yet"
+                  : "No episodes available."}
+              </p>
+              {isUnreleased && premiereDateLabel && !epFilter.trim() && (
+                <p>Scheduled premiere: {premiereDateLabel}</p>
+              )}
+            </div>
+          ) : epViewMode === "compact" ? (
             <div
               ref={episodeScrollRef}
               className="flex-1 overflow-y-auto overscroll-contain sakura-scroll grid grid-cols-3 sm:grid-cols-4 gap-2 pr-1 content-start"

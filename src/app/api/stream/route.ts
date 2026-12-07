@@ -3,6 +3,13 @@ import { youplexFetch } from "@/lib/youplex";
 
 export const dynamic = "force-dynamic";
 
+function sanitizeTitleParam(raw: string): string {
+  return raw
+    .replace(/['’"`<>\\;|{}]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const anilistId = (searchParams.get("anilistId") || searchParams.get("id") || "").trim();
@@ -10,8 +17,8 @@ export async function GET(req: NextRequest) {
   const audio = searchParams.get("audio")?.toLowerCase() === "dub" ? "dub" : "sub";
   const provider = (searchParams.get("provider") || "").trim();
   const malId = (searchParams.get("malId") || "").trim();
-  const title = (searchParams.get("title") || "").trim();
-  const altTitle = (searchParams.get("altTitle") || "").trim();
+  const title = sanitizeTitleParam(searchParams.get("title") || "");
+  const altTitle = sanitizeTitleParam(searchParams.get("altTitle") || "");
   const refresh = searchParams.get("refresh") === "true";
 
   if (!anilistId || !/^\d+$/.test(anilistId)) {
@@ -38,33 +45,28 @@ export async function GET(req: NextRequest) {
 
     const data = await res.json().catch(() => null);
     if (!res.ok || !data) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: data?.error || `Stream lookup failed (${res.status})`,
-          sources: data?.sources || [],
-          subtitles: data?.subtitles || [],
-          available_providers: data?.available_providers || [],
-        },
-        { status: res.status || 502 }
-      );
+      // Return HTTP 200 so reverse-proxy error interceptors do not replace JSON with HTML
+      return NextResponse.json({
+        success: false,
+        error: data?.error || `Stream lookup failed (${res.status})`,
+        sources: data?.sources || [],
+        subtitles: data?.subtitles || [],
+        available_providers: data?.available_providers || [],
+      });
     }
 
     return NextResponse.json(data);
   } catch (err) {
     const isAbort = err instanceof Error && err.name === "AbortError";
-    return NextResponse.json(
-      {
-        success: false,
-        error: isAbort
-          ? "Stream lookup timed out. Try another provider or refresh."
-          : err instanceof Error
-          ? err.message
-          : "Failed to connect to stream server",
-        sources: [],
-        subtitles: [],
-      },
-      { status: isAbort ? 504 : 502 }
-    );
+    return NextResponse.json({
+      success: false,
+      error: isAbort
+        ? "Stream lookup timed out. Try another provider or refresh."
+        : err instanceof Error
+        ? err.message
+        : "Failed to connect to stream server",
+      sources: [],
+      subtitles: [],
+    });
   }
 }
