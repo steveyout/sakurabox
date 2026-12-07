@@ -27,6 +27,9 @@ const appUrl =
 
 export const viewport: Viewport = {
   themeColor: "#0a0714",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -67,7 +70,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${jakarta.variable} h-full antialiased`}
+      className={`${inter.variable} ${jakarta.variable} antialiased`}
     >
       <head>
         <meta name="color-scheme" content="light dark" />
@@ -78,7 +81,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col selection:bg-[#ff6b9d]/30">
+      <body className="min-h-dvh flex flex-col selection:bg-[#ff6b9d]/30">
         {/* Ambient Sakura & Lavender Background Orbs */}
         <div
           aria-hidden="true"
@@ -95,7 +98,7 @@ export default function RootLayout({
             <NavigationProgress />
           </Suspense>
           <Navbar />
-          <main className="flex-1 w-full pb-24 md:pb-12">{children}</main>
+          <main className="flex-1 w-full min-w-0 overflow-x-clip pb-24 md:pb-12">{children}</main>
           <Footer />
           <MobileBottomNav />
           <BackToTop />

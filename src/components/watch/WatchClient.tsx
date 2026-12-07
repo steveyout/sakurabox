@@ -84,6 +84,22 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
   );
   const syncedAniListRef = useRef(false);
   const activeEpisodeRef = useRef<HTMLDivElement>(null);
+  const episodeScrollRef = useRef<HTMLDivElement>(null);
+  const triedProvidersRef = useRef<Set<string>>(new Set());
+  const autoFailoverCountRef = useRef(0);
+  const activeProviderIdRef = useRef<string>("");
+  const providersRef = useRef<AnimeProviderMeta[]>([]);
+
+  useEffect(() => {
+    providersRef.current = providers;
+  }, [providers]);
+
+  // Reset failover state when changing anime, episode, or audio mode
+  useEffect(() => {
+    triedProvidersRef.current.clear();
+    autoFailoverCountRef.current = 0;
+    activeProviderIdRef.current = "";
+  }, [anime.id, episode, audio]);
 
   // Apply persisted audio/provider preference once localStorage hydrates
   useEffect(() => {
@@ -135,6 +151,27 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
       })
       .catch(() => {});
   }, []);
+
+  const tryFailoverProvider = useCallback(
+    (candidateList?: AnimeProviderMeta[]) => {
+      if (autoFailoverCountRef.current >= 2) return false;
+      const list = candidateList?.length ? candidateList : providersRef.current;
+      if (!list.length) return false;
+
+      if (activeProviderIdRef.current) {
+        triedProvidersRef.current.add(activeProviderIdRef.current);
+      }
+      const next = list.find((p) => !triedProvidersRef.current.has(p.id));
+      if (!next) return false;
+
+      autoFailoverCountRef.current += 1;
+      triedProvidersRef.current.add(next.id);
+      activeProviderIdRef.current = next.id;
+      setSelectedProvider(next.id);
+      return true;
+    },
+    []
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -203,12 +240,22 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
           Array.isArray(data.available_providers) &&
           data.available_providers.length > 0
         ) {
+          providersRef.current = data.available_providers;
           setProviders(data.available_providers);
+        }
+
+        const resolvedProviderId = data.provider || selectedProvider;
+        if (resolvedProviderId) {
+          activeProviderIdRef.current = resolvedProviderId;
+          triedProvidersRef.current.add(resolvedProviderId);
         }
 
         if (!res.ok || !data.success || !data.sources?.length) {
           setSources([]);
           setSubtitles([]);
+          if (tryFailoverProvider(data.available_providers)) {
+            return;
+          }
           setStreamError(data.error || "No streams found for this episode.");
           return;
         }
@@ -227,6 +274,9 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
         if (cancelled) return;
         setSources([]);
         setSubtitles([]);
+        if (tryFailoverProvider()) {
+          return;
+        }
         setStreamError(
           err instanceof Error && !/unexpected token|not valid json/i.test(err.message)
             ? err.message
@@ -240,7 +290,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     return () => {
       cancelled = true;
     };
-  }, [anime.id, anime.idMal, episode, audio, title, altTitle, selectedProvider, refreshCount]);
+  }, [anime.id, anime.idMal, episode, audio, title, altTitle, selectedProvider, refreshCount, tryFailoverProvider]);
 
   // Fetch IntroDB / AniSkip skip segments for this episode
   useEffect(() => {
@@ -286,13 +336,20 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     };
   }, [anime.id, anime.idMal]);
 
-  // Auto-scroll active episode into view when episode/view changes
+  // Auto-scroll active episode ONLY inside the sidebar container (never scroll the page window)
   useEffect(() => {
     const t = setTimeout(() => {
-      activeEpisodeRef.current?.scrollIntoView({
-        block: "nearest",
-        behavior: "smooth",
-      });
+      const container = episodeScrollRef.current;
+      const item = activeEpisodeRef.current;
+      if (!container || !item) return;
+      const itemTop = item.offsetTop - container.offsetTop;
+      const targetTop = Math.max(
+        0,
+        itemTop - container.clientHeight / 2 + item.clientHeight / 2
+      );
+      if (Math.abs(container.scrollTop - targetTop) > 12) {
+        container.scrollTo({ top: targetTop, behavior: "smooth" });
+      }
     }, 120);
     return () => clearTimeout(t);
   }, [episode, epViewMode, selectedChunk]);
@@ -300,10 +357,13 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
   const handleStreamFailure = useCallback(() => {
     if (activeSourceIndex + 1 < sources.length) {
       setActiveSourceIndex((prev) => prev + 1);
-    } else {
-      setStreamError("Playback failed on this mirror. Please choose another server.");
+      return;
     }
-  }, [activeSourceIndex, sources.length]);
+    if (tryFailoverProvider()) {
+      return;
+    }
+    setStreamError("Playback failed on this mirror. Please choose another server.");
+  }, [activeSourceIndex, sources.length, tryFailoverProvider]);
 
   const handleProgress = useCallback(
     (currentTime: number, duration: number) => {
@@ -425,7 +485,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
   ]);
 
   return (
-    <div className="mx-auto max-w-[1540px] px-3 sm:px-6 pt-22 sm:pt-26 space-y-6">
+    <div className="mx-auto max-w-[1540px] px-3 sm:px-6 pt-24 sm:pt-28 space-y-6">
       {/* Top Breadcrumb Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -520,19 +580,29 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
           <SourceSelector
             audio={audio}
             onChangeAudio={(nextAudio) => {
+              triedProvidersRef.current.clear();
+              autoFailoverCountRef.current = 0;
+              activeProviderIdRef.current = "";
               setAudio(nextAudio);
               updatePrefs({ audio: nextAudio });
             }}
             providers={providers}
             selectedProvider={selectedProvider}
             onSelectProvider={(providerId) => {
+              triedProvidersRef.current.clear();
+              autoFailoverCountRef.current = 0;
+              activeProviderIdRef.current = providerId;
               setSelectedProvider(providerId);
               updatePrefs({ provider: providerId });
             }}
             sources={sources}
             activeSourceIndex={activeSourceIndex}
             onSelectSource={setActiveSourceIndex}
-            onRefreshStream={() => setRefreshCount((c) => c + 1)}
+            onRefreshStream={() => {
+              triedProvidersRef.current.clear();
+              autoFailoverCountRef.current = 0;
+              setRefreshCount((c) => c + 1);
+            }}
             loading={loadingStream}
             activeProviderName={streamMeta.providerName}
             cached={streamMeta.cached}
@@ -604,9 +674,9 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
         </div>
 
         {/* Episode Sidebar */}
-        <aside className="glass-panel rounded-3xl p-3.5 sm:p-4 flex flex-col max-h-[720px]">
+        <aside className="glass-panel rounded-3xl p-3.5 sm:p-4 flex flex-col max-h-[480px] xl:max-h-[720px]">
           {/* Miruro-style Episode Toolbar */}
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 mb-3">
             <select
               aria-label="Episode range"
               value={selectedChunk}
@@ -620,7 +690,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
               ))}
             </select>
 
-            <div className="relative flex-1 min-w-0">
+            <div className="relative flex-1 min-w-[130px]">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#ff6b9d]" />
               <input
                 type="search"
@@ -688,7 +758,10 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
           </div>
 
           {epViewMode === "compact" ? (
-            <div className="flex-1 overflow-y-auto sakura-scroll grid grid-cols-3 sm:grid-cols-4 gap-2 pr-1 content-start">
+            <div
+              ref={episodeScrollRef}
+              className="flex-1 overflow-y-auto overscroll-contain sakura-scroll grid grid-cols-3 sm:grid-cols-4 gap-2 pr-1 content-start"
+            >
               {episodeList.map((epNum) => (
                 <div
                   key={epNum}
@@ -709,7 +782,10 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
               ))}
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto sakura-scroll space-y-2.5 pr-1">
+            <div
+              ref={episodeScrollRef}
+              className="flex-1 overflow-y-auto overscroll-contain sakura-scroll space-y-2.5 pr-1"
+            >
               {episodeList.map((epNum) => {
                 const streamEp = anime.streamingEpisodes?.[epNum - 1];
                 return (

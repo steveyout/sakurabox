@@ -136,14 +136,21 @@ html {
   background-color: var(--bg-obsidian);
   color: var(--text-primary);
   scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 body {
   background-color: var(--bg-obsidian);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
+}
+
+img,
+video {
+  max-inline-size: 100%;
 }
 
 @theme inline {
@@ -342,6 +349,8 @@ h1, h2, h3, h4, .font-display {
   display: flex;
   gap: 1rem;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   -ms-overflow-style: none;

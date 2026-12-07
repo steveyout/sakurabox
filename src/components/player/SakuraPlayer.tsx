@@ -277,12 +277,26 @@ export function SakuraPlayer({
     const url = activeSource.url;
     const isHls = activeSource.isM3U8 || url.includes(".m3u8");
     let mediaRecoveryAttempts = 0;
+    let networkRecoveryAttempts = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let isDisposed = false;
 
     if (isHls && Hls.isSupported()) {
       const hls = new Hls({
         enableWorker: true,
-        maxBufferLength: 30,
+        lowLatencyMode: false,
+        maxBufferLength: 60,
+        maxMaxBufferLength: 120,
+        maxBufferSize: 90 * 1000 * 1000,
+        maxBufferHole: 0.8,
         backBufferLength: 30,
+        highBufferWatchdogPeriod: 3,
+        nudgeMaxRetry: 5,
+        fragLoadingMaxRetry: 4,
+        fragLoadingRetryDelay: 700,
+        fragLoadingTimeOut: 20000,
+        manifestLoadingMaxRetry: 3,
+        levelLoadingMaxRetry: 3,
       });
       hlsRef.current = hls;
       hls.loadSource(url);
@@ -301,7 +315,17 @@ export function SakuraPlayer({
       });
 
       hls.on(Hls.Events.ERROR, (_e, data) => {
-        if (!data.fatal) return;
+        if (!data.fatal || isDisposed) return;
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRecoveryAttempts < 3) {
+          networkRecoveryAttempts += 1;
+          setBuffering(true);
+          retryTimer = setTimeout(() => {
+            if (!isDisposed && hlsRef.current === hls) {
+              hls.startLoad();
+            }
+          }, 500 * networkRecoveryAttempts);
+          return;
+        }
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveryAttempts < 2) {
           mediaRecoveryAttempts += 1;
           hls.recoverMediaError();
@@ -319,6 +343,8 @@ export function SakuraPlayer({
     }
 
     return () => {
+      isDisposed = true;
+      if (retryTimer) clearTimeout(retryTimer);
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
@@ -788,7 +814,7 @@ export function SakuraPlayer({
       {ambientMode && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-6 sm:-inset-10 -z-10 rounded-[40px] opacity-55 blur-[72px] transition-colors duration-700"
+          className="pointer-events-none absolute inset-0 sm:-inset-6 -z-10 rounded-[40px] opacity-55 blur-[72px] transition-colors duration-700"
           style={{
             background: `radial-gradient(circle at 50% 45%, ${ambientRgb}, rgba(167, 139, 250, 0.35) 55%, transparent 78%)`,
           }}
@@ -1136,8 +1162,8 @@ export function SakuraPlayer({
           </div>
 
           {/* Control Buttons */}
-          <div className="flex items-center justify-between gap-2 rounded-2xl bg-black/45 backdrop-blur-xl border border-white/10 px-2.5 sm:px-3.5 py-1.5">
-            <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex items-center justify-between gap-1 sm:gap-2 rounded-2xl bg-black/45 backdrop-blur-xl border border-white/10 px-2 sm:px-3.5 py-1.5">
+            <div className="flex items-center gap-0.5 sm:gap-2 min-w-0">
               <button
                 type="button"
                 onClick={togglePlay}
@@ -1203,13 +1229,13 @@ export function SakuraPlayer({
                 />
               </div>
 
-              <span className="text-[11px] sm:text-xs font-mono text-slate-300 ml-1">
+              <span className="text-[11px] sm:text-xs font-mono text-slate-300 ml-0.5 sm:ml-1 whitespace-nowrap tabular-nums">
                 {formatTimeSeconds(currentTime)} / {formatTimeSeconds(duration)}
               </span>
             </div>
 
             {/* Right Controls */}
-            <div className="relative flex items-center gap-1">
+            <div className="relative flex items-center gap-0.5 sm:gap-1 shrink-0">
               {/* Captions */}
               <button
                 type="button"
@@ -1316,7 +1342,7 @@ export function SakuraPlayer({
 
               {/* Popover Menus */}
               {openMenu === "captions" && (
-                <div className="absolute right-0 bottom-12 w-64 glass-panel-strong rounded-2xl p-2.5 space-y-1.5 z-30">
+                <div className="absolute right-0 bottom-12 w-64 max-w-[calc(100vw-2rem)] glass-panel-strong rounded-2xl p-2.5 space-y-1.5 z-30">
                   <p className="px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Subtitles
                   </p>
@@ -1451,7 +1477,7 @@ export function SakuraPlayer({
               )}
 
               {openMenu === "speed" && (
-                <div className="absolute right-0 bottom-12 w-36 glass-panel-strong rounded-2xl p-2 space-y-0.5 z-30">
+                <div className="absolute right-0 bottom-12 w-36 max-w-[calc(100vw-2rem)] glass-panel-strong rounded-2xl p-2 space-y-0.5 z-30">
                   <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Speed
                   </p>
@@ -1476,7 +1502,7 @@ export function SakuraPlayer({
               )}
 
               {openMenu === "quality" && (
-                <div className="absolute right-0 bottom-12 w-60 glass-panel-strong rounded-2xl p-2 space-y-1 z-30">
+                <div className="absolute right-0 bottom-12 w-60 max-w-[calc(100vw-2rem)] glass-panel-strong rounded-2xl p-2 space-y-1 z-30">
                   {hlsLevels.length > 0 && (
                     <>
                       <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">

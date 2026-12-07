@@ -167,7 +167,7 @@ export function WatchlistClient() {
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-2xl bg-white/[0.04] p-1 border border-white/10">
+        <div className="flex flex-wrap sm:inline-flex max-w-full rounded-2xl bg-white/[0.04] p-1 border border-white/10 gap-1">
           {[
             { id: "continue" as const, label: `Continue Watching (${continueWatching.length})`, icon: Clock },
             { id: "bookmarks" as const, label: `Bookmarks (${bookmarks.length})`, icon: Bookmark },
@@ -180,7 +180,7 @@ export function WatchlistClient() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                className={`relative inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                   active ? "text-white" : "text-slate-400 hover:text-slate-200"
                 }`}
               >

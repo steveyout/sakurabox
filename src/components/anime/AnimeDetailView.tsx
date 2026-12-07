@@ -389,8 +389,8 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="relative flex-1 sm:w-64">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 min-w-[140px] sm:w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#ff6b9d]" />
                 <input
                   type="search"

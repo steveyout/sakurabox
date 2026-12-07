@@ -40,11 +40,11 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="fixed top-0 inset-x-0 z-40 px-3 sm:px-6 pt-3 pointer-events-none">
+    <header className="fixed top-0 inset-x-0 z-40 px-2.5 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pointer-events-none">
       <nav
         aria-label="Primary Navigation"
         className={cn(
-          "mx-auto max-w-7xl rounded-full px-3 sm:px-4 py-2 flex items-center justify-between gap-3 pointer-events-auto transition-all duration-300",
+          "mx-auto max-w-7xl rounded-full px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3 min-w-0 pointer-events-auto transition-all duration-300",
           scrolled
             ? "glass-nav shadow-2xl"
             : "bg-black/35 backdrop-blur-xl border border-white/[0.1]"
@@ -53,10 +53,10 @@ export function Navbar() {
         {/* Brand Logo */}
         <Link
           href="/"
-          className="flex items-center gap-2.5 group shrink-0 pl-0.5"
+          className="flex items-center gap-2 sm:gap-2.5 group shrink-0 pl-0.5"
         >
-          <SakuraLogo className="h-8 w-8 sm:h-9 sm:w-9 transition-transform duration-300 group-hover:scale-105 group-hover:rotate-12 drop-shadow-[0_0_10px_rgba(255,107,157,0.45)]" />
-          <span className="font-display text-base sm:text-lg font-bold tracking-tight text-white">
+          <SakuraLogo className="h-7 w-7 sm:h-9 sm:w-9 transition-transform duration-300 group-hover:scale-105 group-hover:rotate-12 drop-shadow-[0_0_10px_rgba(255,107,157,0.45)]" />
+          <span className="font-display text-sm sm:text-lg font-bold tracking-tight text-white">
             Sakura<span className="text-[#ff6b9d]">Box</span>
           </span>
         </Link>
@@ -95,7 +95,7 @@ export function Navbar() {
         </div>
 
         {/* Right Pill Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
           {/* Desktop Search Pill */}
           <button
             type="button"
@@ -147,7 +147,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={login}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full glass-pill text-xs sm:text-sm font-medium text-white hover:border-[#ff6b9d]/50 hover:bg-[#ff6b9d]/15 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full glass-pill text-xs sm:text-sm font-medium text-white hover:border-[#ff6b9d]/50 hover:bg-[#ff6b9d]/15 transition-colors cursor-pointer"
             >
               <LogIn className="h-4 w-4 text-[#ff6b9d]" />
               <span>AniList</span>
