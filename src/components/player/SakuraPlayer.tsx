@@ -92,6 +92,7 @@ interface SakuraPlayerProps {
   sources: StreamSource[];
   activeSourceIndex: number;
   onSelectSource: (idx: number) => void;
+  providerLabel?: string;
   subtitles: StreamSubtitle[];
   skipSegments?: SkipSegment[];
   autoSkipIntro?: boolean;
@@ -129,6 +130,7 @@ export function SakuraPlayer({
   sources,
   activeSourceIndex,
   onSelectSource,
+  providerLabel,
   subtitles,
   skipSegments = [],
   autoSkipIntro = false,
@@ -980,7 +982,7 @@ export function SakuraPlayer({
         )}
 
         {/* Centered Play / Pause Overlay Button */}
-        {!loadingStream && !buffering && !streamError && nextCountdown === null && (
+        {!loadingStream && !buffering && !streamError && nextCountdown === null && !openMenu && (
           <div
             className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-200 ${
               !playing || controlsVisible ? "opacity-100" : "opacity-0"
@@ -1084,8 +1086,7 @@ export function SakuraPlayer({
             </p>
             {activeSource && (
               <p className="text-[11px] text-slate-300 truncate">
-                {activeSource.providerLabel || activeSource.providerName || activeSource.server} •{" "}
-                {activeSource.quality}
+                {providerLabel || "HD Stream"} • {activeSource.quality}
               </p>
             )}
           </div>
@@ -1102,7 +1103,7 @@ export function SakuraPlayer({
 
         {/* Bottom Glass Control Bar */}
         <div
-          className={`absolute inset-x-0 bottom-0 p-2.5 sm:p-4 bg-gradient-to-t from-black/90 via-black/55 to-transparent transition-opacity duration-300 ${
+          className={`absolute inset-x-0 bottom-0 z-30 p-2.5 sm:p-4 bg-gradient-to-t from-black/90 via-black/55 to-transparent transition-opacity duration-300 ${
             controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
           }`}
         >
@@ -1342,7 +1343,7 @@ export function SakuraPlayer({
 
               {/* Popover Menus */}
               {openMenu === "captions" && (
-                <div className="absolute right-0 bottom-12 w-64 max-w-[calc(100vw-2rem)] glass-panel-strong rounded-2xl p-2.5 space-y-1.5 z-30">
+                <div className="absolute right-0 bottom-12 w-64 max-w-[calc(100vw-2rem)] max-h-52 sm:max-h-72 overflow-y-auto sakura-scroll glass-panel-strong rounded-2xl p-2.5 space-y-1.5 z-40">
                   <p className="px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Subtitles
                   </p>
@@ -1477,7 +1478,7 @@ export function SakuraPlayer({
               )}
 
               {openMenu === "speed" && (
-                <div className="absolute right-0 bottom-12 w-36 max-w-[calc(100vw-2rem)] glass-panel-strong rounded-2xl p-2 space-y-0.5 z-30">
+                <div className="absolute right-0 bottom-12 w-36 max-w-[calc(100vw-2rem)] glass-panel-strong rounded-2xl p-2 space-y-0.5 z-40">
                   <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Speed
                   </p>
@@ -1502,7 +1503,7 @@ export function SakuraPlayer({
               )}
 
               {openMenu === "quality" && (
-                <div className="absolute right-0 bottom-12 w-60 max-w-[calc(100vw-2rem)] glass-panel-strong rounded-2xl p-2 space-y-1 z-30">
+                <div className="absolute right-0 bottom-12 w-60 max-w-[calc(100vw-2rem)] max-h-52 sm:max-h-72 overflow-y-auto sakura-scroll glass-panel-strong rounded-2xl p-2 space-y-1 z-40">
                   {hlsLevels.length > 0 && (
                     <>
                       <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1537,7 +1538,7 @@ export function SakuraPlayer({
                   {sources.length > 1 && (
                     <>
                       <p className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 border-t border-white/10">
-                        Mirror Sources
+                        Streams
                       </p>
                       <div className="max-h-40 overflow-y-auto sakura-scroll space-y-0.5">
                         {sources.map((src, idx) => (
@@ -1551,7 +1552,8 @@ export function SakuraPlayer({
                             className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs text-slate-200 hover:bg-white/10 cursor-pointer"
                           >
                             <span className="truncate">
-                              {src.optionLabel || src.name}
+                              Stream {idx + 1}
+                              {src.quality ? ` • ${src.quality}` : ""}
                             </span>
                             {idx === activeSourceIndex && (
                               <Check className="h-3.5 w-3.5 text-[#ff6b9d] shrink-0" />

@@ -618,6 +618,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
             sources={sources}
             activeSourceIndex={activeSourceIndex}
             onSelectSource={setActiveSourceIndex}
+            providerLabel={streamMeta.providerName}
             subtitles={subtitles}
             skipSegments={skipSegments}
             autoSkipIntro={prefs.autoSkipIntro}
@@ -673,9 +674,6 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
               setSelectedProvider(providerId);
               updatePrefs({ provider: providerId });
             }}
-            sources={sources}
-            activeSourceIndex={activeSourceIndex}
-            onSelectSource={setActiveSourceIndex}
             onRefreshStream={() => {
               triedProvidersRef.current.clear();
               autoFailoverCountRef.current = 0;

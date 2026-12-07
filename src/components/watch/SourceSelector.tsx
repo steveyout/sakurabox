@@ -3,7 +3,7 @@
 import React from "react";
 import { motion } from "motion/react";
 import { RefreshCw, Server, Sparkles } from "lucide-react";
-import type { AnimeProviderMeta, StreamSource } from "@/types/anime";
+import type { AnimeProviderMeta } from "@/types/anime";
 
 interface SourceSelectorProps {
   audio: "sub" | "dub";
@@ -11,9 +11,6 @@ interface SourceSelectorProps {
   providers: AnimeProviderMeta[];
   selectedProvider: string;
   onSelectProvider: (providerId: string) => void;
-  sources: StreamSource[];
-  activeSourceIndex: number;
-  onSelectSource: (idx: number) => void;
   onRefreshStream: () => void;
   loading: boolean;
   activeProviderName?: string;
@@ -27,9 +24,6 @@ export function SourceSelector({
   providers,
   selectedProvider,
   onSelectProvider,
-  sources,
-  activeSourceIndex,
-  onSelectSource,
   onRefreshStream,
   loading,
   activeProviderName,
@@ -127,27 +121,6 @@ export function SourceSelector({
           );
         })}
       </div>
-
-      {/* Multiple Stream Mirrors returned by current provider */}
-      {sources.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/[0.08]">
-          <span className="text-xs font-medium text-slate-400 mr-1">Streams:</span>
-          {sources.map((src, idx) => (
-            <button
-              key={src.id || idx}
-              type="button"
-              onClick={() => onSelectSource(idx)}
-              className={`px-2.5 py-1 rounded-xl text-xs transition-colors cursor-pointer ${
-                idx === activeSourceIndex
-                  ? "bg-[#a78bfa]/25 border border-[#a78bfa]/50 text-white font-medium"
-                  : "bg-white/[0.04] border border-white/[0.08] text-slate-300 hover:text-white"
-              }`}
-            >
-              {src.optionLabel || `${src.server || "Mirror"} • ${src.quality}`}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
