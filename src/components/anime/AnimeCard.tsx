@@ -30,7 +30,7 @@ export function AnimeCard({ anime, index = 0, badgeText }: AnimeCardProps) {
         delay: Math.min(index * 0.035, 0.25),
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="group relative flex flex-col rounded-2xl glass-card overflow-hidden hover:-translate-y-1.5"
+      className="group relative h-full flex flex-col rounded-2xl glass-card overflow-hidden hover:-translate-y-1.5"
     >
       <div className="keep-dark relative aspect-[3/4.3] w-full overflow-hidden bg-slate-900/70">
         <Link href={`/anime/${anime.id}`} prefetch={false} className="block w-full h-full">
@@ -89,7 +89,7 @@ export function AnimeCard({ anime, index = 0, badgeText }: AnimeCardProps) {
       </div>
 
       <Link href={`/anime/${anime.id}`} prefetch={false} className="p-3 flex-1 flex flex-col justify-between gap-1.5">
-        <h3 className="font-display text-sm font-semibold text-white line-clamp-2 leading-snug group-hover:text-[#ff6b9d] transition-colors">
+        <h3 className="font-display text-sm font-semibold text-white line-clamp-2 leading-snug min-h-[2.45rem] group-hover:text-[#ff6b9d] transition-colors">
           {title}
         </h3>
         <div className="flex items-center justify-between text-[11px] text-slate-400">

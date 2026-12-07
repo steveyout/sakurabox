@@ -596,7 +596,7 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                     key={`${rel.node.id}-${idx}`}
                     href={`/anime/${rel.node.id}`}
                     prefetch={false}
-                    className="w-[155px] shrink-0 glass-card rounded-2xl overflow-hidden group"
+                    className="w-[155px] shrink-0 flex flex-col glass-card rounded-2xl overflow-hidden group"
                   >
                     <div className="relative aspect-[3/4.2] bg-slate-900">
                       <img
@@ -608,8 +608,8 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                         {rel.relationType.replace(/_/g, " ")}
                       </span>
                     </div>
-                    <div className="p-2.5">
-                      <p className="text-xs font-semibold text-white line-clamp-2 group-hover:text-[#ff6b9d] transition-colors">
+                    <div className="p-2.5 flex-1 flex flex-col justify-between">
+                      <p className="text-xs font-semibold text-white line-clamp-2 min-h-[2rem] group-hover:text-[#ff6b9d] transition-colors">
                         {getDisplayTitle(rel.node.title)}
                       </p>
                     </div>

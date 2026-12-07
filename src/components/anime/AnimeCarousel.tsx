@@ -81,7 +81,7 @@ export function AnimeCarousel({
         {items.map((anime, idx) => (
           <div
             key={anime.id}
-            className="w-[152px] sm:w-[178px] md:w-[192px] shrink-0"
+            className="w-[152px] sm:w-[178px] md:w-[192px] shrink-0 flex flex-col"
           >
             <AnimeCard anime={anime} index={idx} />
           </div>
