@@ -156,11 +156,48 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
       setLoadingStream(true);
       setStreamError(null);
       try {
-        const res = await fetch(`/api/stream?${params.toString()}`, {
-          cache: "no-store",
-        });
-        const data: StreamScrapeResponse = await res.json();
-        if (cancelled) return;
+        let res: Response | null = null;
+        let rawText = "";
+        let data: StreamScrapeResponse | null = null;
+
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          if (cancelled) return;
+          res = await fetch(`/api/stream?${params.toString()}`, {
+            cache: "no-store",
+          });
+          rawText = await res.text();
+          if (cancelled) return;
+
+          try {
+            data = JSON.parse(rawText) as StreamScrapeResponse;
+          } catch {
+            data = null;
+          }
+
+          const shouldRetry =
+            attempt === 0 &&
+            (!data || res.status === 502 || res.status === 503 || res.status === 504);
+          if (!shouldRetry) break;
+
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+
+        if (!res || !data) {
+          setSources([]);
+          setSubtitles([]);
+          const isTimeoutOrHtml =
+            !res ||
+            res.status === 502 ||
+            res.status === 503 ||
+            res.status === 504 ||
+            rawText.trimStart().startsWith("<");
+          setStreamError(
+            isTimeoutOrHtml
+              ? "Stream server timed out while loading this episode. Click Refresh or try another server below."
+              : `Stream lookup failed (HTTP ${res?.status ?? 502}).`
+          );
+          return;
+        }
 
         if (
           Array.isArray(data.available_providers) &&
@@ -191,7 +228,9 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
         setSources([]);
         setSubtitles([]);
         setStreamError(
-          err instanceof Error ? err.message : "Failed to load video stream."
+          err instanceof Error && !/unexpected token|not valid json/i.test(err.message)
+            ? err.message
+            : "Stream server timed out while loading this episode. Click Refresh or try another server below."
         );
       } finally {
         if (!cancelled) setLoadingStream(false);

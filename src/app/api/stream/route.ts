@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
       `/scrape/anime/${anilistId}/${ep}?${upstreamParams.toString()}`,
       "anime",
       anilistId,
-      { timeoutMs: 30000 }
+      { timeoutMs: 24000 }
     );
 
     const data = await res.json().catch(() => null);
