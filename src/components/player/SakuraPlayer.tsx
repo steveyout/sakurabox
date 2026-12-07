@@ -566,9 +566,17 @@ export function SakuraPlayer({
   const validSkipSegments = useMemo(() => {
     if (!skipSegments.length) return [];
     if (duration <= 0) return skipSegments;
-    return skipSegments.filter(
-      (s) => s.start >= 0 && s.start < duration && s.end <= duration + 5
-    );
+    return skipSegments.filter((s) => {
+      if (s.start < 0 || s.start >= duration || s.end > duration + 5) return false;
+      if (
+        s.expectedDuration &&
+        s.expectedDuration > 0 &&
+        Math.abs(s.expectedDuration - duration) > 3
+      ) {
+        return false;
+      }
+      return true;
+    });
   }, [skipSegments, duration]);
 
   const activeSkipSegment = useMemo(() => {
@@ -885,9 +893,10 @@ export function SakuraPlayer({
             const video = videoRef.current;
             if (!video) return;
             const nowTime = video.currentTime;
-            if (autoSkipIntro && skipSegments.length > 0) {
-              const seg = skipSegments.find(
+            if (autoSkipIntro && validSkipSegments.length > 0) {
+              const seg = validSkipSegments.find(
                 (s) =>
+                  s.source === "introdb" &&
                   (s.type === "intro" || s.type === "recap") &&
                   nowTime >= s.start &&
                   nowTime < s.end - 1
@@ -902,9 +911,10 @@ export function SakuraPlayer({
                 }
               }
             }
-            if (autoSkipOutro && skipSegments.length > 0) {
-              const seg = skipSegments.find(
+            if (autoSkipOutro && validSkipSegments.length > 0) {
+              const seg = validSkipSegments.find(
                 (s) =>
+                  s.source === "introdb" &&
                   (s.type === "outro" || s.type === "post_credits") &&
                   nowTime >= s.start &&
                   nowTime < s.end - 1

@@ -252,6 +252,7 @@ export interface SkipSegment {
   start: number;
   end: number;
   source: "introdb" | "aniskip";
+  expectedDuration?: number;
 }
 
 export interface PlayerPreferences {

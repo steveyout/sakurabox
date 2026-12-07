@@ -28,6 +28,18 @@ interface IntroDbResponse {
   post_credits?: IntroDbSegmentRaw | null;
 }
 
+interface AniSkipResponse {
+  found?: boolean;
+  results?: Array<{
+    skipType?: string;
+    episodeLength?: number;
+    interval?: {
+      startTime?: number;
+      endTime?: number;
+    };
+  }>;
+}
+
 const LABELS: Record<SkipSegmentType, string> = {
   intro: "Skip Intro",
   recap: "Skip Recap",
@@ -58,6 +70,9 @@ export async function GET(req: NextRequest) {
   const anilistId = (searchParams.get("anilistId") || "").trim();
   const ep = Math.max(1, parseInt(searchParams.get("ep") || "1", 10) || 1);
   const queryMalId = searchParams.get("malId") ? Number(searchParams.get("malId")) || null : null;
+  const rawDuration = Number(searchParams.get("duration") || "0");
+  const durationParam =
+    Number.isFinite(rawDuration) && rawDuration > 0 ? Math.round(rawDuration) : 0;
 
   if (!anilistId || !/^\d+$/.test(anilistId)) {
     return NextResponse.json(
@@ -81,7 +96,7 @@ export async function GET(req: NextRequest) {
   const segments: SkipSegment[] = [];
   let source: "introdb" | "aniskip" | null = null;
 
-  // IntroDB API only (uses IMDb ID + season + episode)
+  // 1. Primary: IntroDB API (uses IMDb ID + season + episode)
   if (imdbId) {
     const introDbUrl = `https://api.introdb.app/segments?imdb_id=${encodeURIComponent(imdbId)}&season=${season}&episode=${episodeNum}`;
     const introDbData = await fetchJsonWithTimeout<IntroDbResponse>(introDbUrl, 5000, 1800);
@@ -110,6 +125,66 @@ export async function GET(req: NextRequest) {
       }
       if (segments.length > 0) {
         source = "introdb";
+      }
+    }
+  }
+
+  // 2. Fallback: Strictly validated AniSkip (MAL ID + episodeLength + OP/ED sanity bounds)
+  if (segments.length === 0 && effectiveMalId) {
+    const aniSkipUrl = `https://api.aniskip.com/v2/skip-times/${effectiveMalId}/${ep}?types=op&types=ed&types=recap&episodeLength=${durationParam}`;
+    const aniSkipData = await fetchJsonWithTimeout<AniSkipResponse>(aniSkipUrl, 5000, 1800);
+
+    if (aniSkipData?.found && Array.isArray(aniSkipData.results)) {
+      for (const r of aniSkipData.results) {
+        const start = r.interval?.startTime;
+        const end = r.interval?.endTime;
+        if (
+          typeof start !== "number" ||
+          typeof end !== "number" ||
+          start < 0 ||
+          end <= start
+        ) {
+          continue;
+        }
+
+        const expectedLen =
+          typeof r.episodeLength === "number" && r.episodeLength > 0
+            ? r.episodeLength
+            : 0;
+        if (expectedLen > 0 && durationParam > 0 && Math.abs(expectedLen - durationParam) > 3) {
+          continue;
+        }
+
+        let type: SkipSegmentType | null = null;
+        if (r.skipType === "op") type = "intro";
+        else if (r.skipType === "ed") type = "outro";
+        else if (r.skipType === "recap") type = "recap";
+        if (!type) continue;
+
+        const segLen = end - start;
+        const refLen = expectedLen || durationParam;
+
+        if (type === "intro") {
+          if (segLen < 50 || segLen > 135) continue;
+          if (refLen > 0 && start > refLen * 0.35) continue;
+        } else if (type === "outro") {
+          if (segLen < 50 || segLen > 135) continue;
+          if (refLen > 0 && start < refLen * 0.65) continue;
+        } else if (type === "recap") {
+          if (segLen < 15 || segLen > 300) continue;
+        }
+
+        segments.push({
+          type,
+          label: LABELS[type],
+          start,
+          end,
+          source: "aniskip",
+          expectedDuration: expectedLen > 0 ? expectedLen : undefined,
+        });
+      }
+      if (segments.length > 0) {
+        source = "aniskip";
       }
     }
   }
