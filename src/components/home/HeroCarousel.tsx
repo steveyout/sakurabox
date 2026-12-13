@@ -60,7 +60,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
   return (
     <section
       aria-label="Featured Trending Anime"
-      className="keep-dark relative isolate w-full h-[80vh] min-h-[540px] max-h-[860px] flex items-end overflow-hidden bg-[#09090d]"
+      className="relative isolate w-full h-[80vh] min-h-[540px] max-h-[860px] flex items-end overflow-hidden bg-[var(--hero-bg)]"
     >
       {/* Right-Weighted Full-Bleed Backdrop with BoredFlix Vignette Mask */}
       <AnimatePresence mode="wait">
@@ -81,8 +81,20 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
               }`}
             />
           </div>
-          <div className="absolute inset-0 bg-gradient-to-r from-[#09090d] via-[#09090d]/60 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#09090d] via-[#09090d]/35 to-black/25" />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(to right, var(--hero-bg) 0%, var(--hero-fade-mid) 45%, transparent 100%)",
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(to top, var(--hero-bg) 0%, var(--hero-fade-mid) 36%, var(--hero-fade-top) 100%)",
+            }}
+          />
         </motion.div>
       </AnimatePresence>
 
@@ -98,60 +110,60 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
               transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
               className="max-w-[640px] space-y-3.5"
             >
-              <h1 className="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.05] drop-shadow-2xl">
+              <h1 className="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.05]">
                 {title}
               </h1>
 
               {/* BoredFlix inline metadata strip */}
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm sm:text-[15px] font-semibold text-white/95">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm sm:text-[15px] font-semibold text-slate-100">
                 {current.averageScore && (
                   <span className="inline-flex items-center gap-1">
-                    <Star className="h-4 w-4 fill-white text-white" />
+                    <Star className="h-4 w-4 fill-[#facc15] text-[#facc15]" />
                     {(current.averageScore / 10).toFixed(1)}
                   </span>
                 )}
                 {current.seasonYear && (
                   <>
-                    <span className="text-white/40">·</span>
+                    <span className="text-slate-400">·</span>
                     <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5 text-white/75" />
+                      <Calendar className="h-3.5 w-3.5 text-slate-300" />
                       {current.seasonYear}
                     </span>
                   </>
                 )}
                 {primaryGenre && (
                   <>
-                    <span className="text-white/40">·</span>
-                    <span className="inline-flex items-center gap-1 text-white/90">
-                      <Tag className="h-3.5 w-3.5 text-white/75" />
+                    <span className="text-slate-400">·</span>
+                    <span className="inline-flex items-center gap-1 text-slate-100">
+                      <Tag className="h-3.5 w-3.5 text-slate-300" />
                       {primaryGenre}
                     </span>
                   </>
                 )}
-                <span className="text-white/40">·</span>
-                <span className="text-xs font-medium text-white/70">
+                <span className="text-slate-400">·</span>
+                <span className="text-xs font-medium text-slate-300">
                   {formatFormat(current.format)}
                   {current.episodes ? ` · ${current.episodes} Eps` : ""}
                 </span>
               </div>
 
-              <p className="text-[13px] sm:text-sm text-white/75 line-clamp-2 max-w-[520px] leading-relaxed">
+              <p className="text-[13px] sm:text-sm text-slate-300 line-clamp-2 max-w-[520px] leading-relaxed">
                 {synopsis ||
                   "Discover and stream this trending anime in high definition on SakuraBox."}
               </p>
 
-              {/* CTA Row: White Play pill + grouped (+ | i) frosted pill */}
+              {/* CTA Row: High-contrast Play pill + grouped (+ | i) frosted pill */}
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <Link
                   href={`/watch/${current.id}/1`}
                   prefetch={false}
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-sm sm:text-base font-semibold text-[#09090d] shadow-[0_8px_30px_rgba(255,255,255,0.18)] hover:bg-white/90 active:scale-[0.98] transition-all"
+                  className="inline-flex items-center gap-2 rounded-full bf-pill-active px-7 py-3 text-sm sm:text-base font-semibold hover:opacity-90 active:scale-[0.98] transition-all"
                 >
-                  <Play className="h-4 w-4 fill-[#09090d]" />
+                  <Play className="h-4 w-4 fill-current" />
                   Play
                 </Link>
 
-                <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 backdrop-blur-xl overflow-hidden">
+                <div className="inline-flex items-center rounded-full glass-pill overflow-hidden">
                   <button
                     type="button"
                     onClick={() => toggleBookmark(current)}
@@ -159,8 +171,8 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                     title={bookmarked ? "Saved in My List" : "Add to My List"}
                     className={`h-11 w-13 inline-flex items-center justify-center transition-colors cursor-pointer ${
                       bookmarked
-                        ? "text-white bg-white/15"
-                        : "text-white/90 hover:bg-white/10"
+                        ? "text-white bg-[var(--surface-hover)]"
+                        : "text-slate-100 hover:bg-[var(--surface-hover)]"
                     }`}
                   >
                     {bookmarked ? (
@@ -170,14 +182,14 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                     )}
                   </button>
 
-                  <span aria-hidden="true" className="h-5 w-px bg-white/20" />
+                  <span aria-hidden="true" className="h-5 w-px bg-[var(--glass-border)]" />
 
                   <Link
                     href={`/anime/${current.id}`}
                     prefetch={false}
                     aria-label={`More info about ${title}`}
                     title="Details"
-                    className="h-11 w-13 inline-flex items-center justify-center text-white/90 hover:bg-white/10 transition-colors"
+                    className="h-11 w-13 inline-flex items-center justify-center text-slate-100 hover:bg-[var(--surface-hover)] transition-colors"
                   >
                     <Info className="h-4 w-4" />
                   </Link>
@@ -187,7 +199,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                   <button
                     type="button"
                     onClick={() => setTrailerOpen(true)}
-                    className="inline-flex items-center gap-2 h-11 px-4 rounded-full border border-white/15 bg-white/10 backdrop-blur-xl text-xs sm:text-sm font-medium text-white/90 hover:bg-white/15 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 h-11 px-4 rounded-full glass-pill text-xs sm:text-sm font-medium text-slate-100 hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
                   >
                     <Film className="h-4 w-4" />
                     Trailer
@@ -207,8 +219,8 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                 aria-label={`Show slide ${i + 1}: ${getDisplayTitle(s.title)}`}
                 className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                   i === index
-                    ? "w-7 bg-white"
-                    : "w-1.5 bg-white/35 hover:bg-white/60"
+                    ? "w-7 bg-[var(--cta-bg)]"
+                    : "w-1.5 bg-[var(--hero-dot-inactive)] hover:opacity-80"
                 }`}
               />
             ))}

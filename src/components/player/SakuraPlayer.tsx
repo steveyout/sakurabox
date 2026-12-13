@@ -166,7 +166,7 @@ export function SakuraPlayer({
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const ambientCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const shortcutsDialogRef = useRef<HTMLDialogElement>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedRef = useRef<number>(0);
@@ -205,9 +205,6 @@ export function SakuraPlayer({
     return engIdx >= 0 ? engIdx : 0;
   }, [userSubOverride, subtitles]);
   const [cues, setCues] = useState<VttCue[]>([]);
-
-  // Ambient glow color
-  const [ambientRgb, setAmbientRgb] = useState<string>(accentColor || "#e4e4e7");
 
   // Auto-next countdown
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
@@ -356,47 +353,31 @@ export function SakuraPlayer({
     };
   }, [activeSource?.url, activeSource?.isM3U8, autoPlay, onStreamFailure]);
 
-  // Ambient canvas sampling
+  // Live ambient glow canvas mirror
   useEffect(() => {
-    if (!ambientMode || !playing) return;
-    if (!canvasRef.current) {
-      const c = document.createElement("canvas");
-      c.width = 24;
-      c.height = 14;
-      canvasRef.current = c;
-    }
+    if (!ambientMode) return;
 
-    const timer = setInterval(() => {
+    const drawGlowFrame = () => {
       const video = videoRef.current;
-      const canvas = canvasRef.current;
-      if (!video || !canvas || video.readyState < 2) return;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const canvas = ambientCanvasRef.current;
+      if (!video || !canvas) return;
+      const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      if (video.readyState < 2) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
       try {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-        let r = 0;
-        let g = 0;
-        let b = 0;
-        const count = data.length / 4;
-        for (let i = 0; i < data.length; i += 4) {
-          r += data[i];
-          g += data[i + 1];
-          b += data[i + 2];
-        }
-        r = Math.min(255, Math.round((r / count) * 1.15));
-        g = Math.min(255, Math.round((g / count) * 1.15));
-        b = Math.min(255, Math.round((b / count) * 1.15));
-        if (r + g + b > 40) {
-          setAmbientRgb(`rgb(${r}, ${g}, ${b})`);
-        }
       } catch {
-        // Cross-origin video tainted canvas; keep accentColor fallback silently
+        // Ignore unready video frames silently
       }
-    }, 350);
+    };
 
+    drawGlowFrame();
+    const timer = setInterval(drawGlowFrame, 200);
     return () => clearInterval(timer);
-  }, [ambientMode, playing]);
+  }, [ambientMode, playing, activeSource?.url]);
 
   // Auto-hide controls
   const bumpControls = useCallback(() => {
@@ -831,16 +812,26 @@ export function SakuraPlayer({
   const bufferedPct = duration > 0 ? (bufferedEnd / duration) * 100 : 0;
 
   return (
-    <div className="relative">
+    <div className="relative isolate">
       {/* Ambient Cinema Mode Glow */}
       {ambientMode && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 sm:-inset-6 -z-10 rounded-[40px] opacity-55 blur-[72px] transition-colors duration-700"
-          style={{
-            background: `radial-gradient(circle at 50% 45%, ${ambientRgb}, rgba(167, 139, 250, 0.35) 55%, transparent 78%)`,
-          }}
-        />
+          className="pointer-events-none absolute -inset-y-6 inset-x-0 sm:-inset-10 z-0 rounded-[48px] overflow-visible"
+        >
+          <div
+            className="absolute inset-0 rounded-[48px] opacity-65 blur-[56px] saturate-150 transition-opacity duration-500"
+            style={{
+              background: `radial-gradient(circle at 50% 45%, ${accentColor || "#a855f7"}, rgba(99, 102, 241, 0.35) 55%, transparent 78%)`,
+            }}
+          />
+          <canvas
+            ref={ambientCanvasRef}
+            width={32}
+            height={18}
+            className="absolute inset-0 h-full w-full rounded-[48px] opacity-85 blur-[56px] saturate-150 scale-105"
+          />
+        </div>
       )}
 
       {/* Player Shell */}
@@ -850,7 +841,7 @@ export function SakuraPlayer({
         onMouseLeave={() => {
           if (playing && !openMenu) setControlsVisible(false);
         }}
-        className={`keep-dark relative w-full aspect-video bg-black overflow-hidden border border-white/15 shadow-2xl select-none ${
+        className={`keep-dark relative z-10 w-full aspect-video bg-black overflow-hidden border border-white/15 shadow-2xl select-none ${
           isFullscreen ? "rounded-none" : "rounded-3xl"
         }`}
       >

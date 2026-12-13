@@ -57,6 +57,22 @@
   --cta-text-dark: #09090d;
   --bf-rank-stroke-light: rgba(17, 19, 28, 0.35);
   --bf-rank-stroke-dark: rgba(255, 255, 255, 0.34);
+  --hero-bg-light: #f4f4f6;
+  --hero-bg-dark: #09090d;
+  --hero-fade-mid-light: rgba(244, 244, 246, 0.78);
+  --hero-fade-mid-dark: rgba(9, 9, 13, 0.62);
+  --hero-fade-top-light: rgba(244, 244, 246, 0.32);
+  --hero-fade-top-dark: rgba(0, 0, 0, 0.28);
+  --nav-scrim-top-light: rgba(244, 244, 246, 0.88);
+  --nav-scrim-top-dark: rgba(0, 0, 0, 0.68);
+  --nav-scrim-mid-light: rgba(244, 244, 246, 0.42);
+  --nav-scrim-mid-dark: rgba(0, 0, 0, 0.25);
+  --nav-pill-bg-light: rgba(255, 255, 255, 0.8);
+  --nav-pill-bg-dark: rgba(0, 0, 0, 0.45);
+  --nav-pill-bg-scrolled-light: rgba(255, 255, 255, 0.94);
+  --nav-pill-bg-scrolled-dark: rgba(0, 0, 0, 0.78);
+  --hero-dot-inactive-light: rgba(17, 19, 28, 0.26);
+  --hero-dot-inactive-dark: rgba(255, 255, 255, 0.35);
 
   /* Default fallback tokens for browsers without light-dark() */
   --bg-obsidian: var(--bg-canvas-light);
@@ -82,6 +98,14 @@
   --cta-bg: var(--cta-bg-light);
   --cta-text: var(--cta-text-light);
   --bf-rank-stroke: var(--bf-rank-stroke-light);
+  --hero-bg: var(--hero-bg-light);
+  --hero-fade-mid: var(--hero-fade-mid-light);
+  --hero-fade-top: var(--hero-fade-top-light);
+  --nav-scrim-top: var(--nav-scrim-top-light);
+  --nav-scrim-mid: var(--nav-scrim-mid-light);
+  --nav-pill-bg: var(--nav-pill-bg-light);
+  --nav-pill-bg-scrolled: var(--nav-pill-bg-scrolled-light);
+  --hero-dot-inactive: var(--hero-dot-inactive-light);
 
   @media (prefers-color-scheme: dark) {
     --bg-obsidian: var(--bg-canvas-dark);
@@ -106,6 +130,14 @@
     --cta-bg: var(--cta-bg-dark);
     --cta-text: var(--cta-text-dark);
     --bf-rank-stroke: var(--bf-rank-stroke-dark);
+    --hero-bg: var(--hero-bg-dark);
+    --hero-fade-mid: var(--hero-fade-mid-dark);
+    --hero-fade-top: var(--hero-fade-top-dark);
+    --nav-scrim-top: var(--nav-scrim-top-dark);
+    --nav-scrim-mid: var(--nav-scrim-mid-dark);
+    --nav-pill-bg: var(--nav-pill-bg-dark);
+    --nav-pill-bg-scrolled: var(--nav-pill-bg-scrolled-dark);
+    --hero-dot-inactive: var(--hero-dot-inactive-dark);
   }
 
   /* Modern adaptive tokens via light-dark() */
@@ -132,6 +164,14 @@
     --cta-bg: light-dark(var(--cta-bg-light), var(--cta-bg-dark));
     --cta-text: light-dark(var(--cta-text-light), var(--cta-text-dark));
     --bf-rank-stroke: light-dark(var(--bf-rank-stroke-light), var(--bf-rank-stroke-dark));
+    --hero-bg: light-dark(var(--hero-bg-light), var(--hero-bg-dark));
+    --hero-fade-mid: light-dark(var(--hero-fade-mid-light), var(--hero-fade-mid-dark));
+    --hero-fade-top: light-dark(var(--hero-fade-top-light), var(--hero-fade-top-dark));
+    --nav-scrim-top: light-dark(var(--nav-scrim-top-light), var(--nav-scrim-top-dark));
+    --nav-scrim-mid: light-dark(var(--nav-scrim-mid-light), var(--nav-scrim-mid-dark));
+    --nav-pill-bg: light-dark(var(--nav-pill-bg-light), var(--nav-pill-bg-dark));
+    --nav-pill-bg-scrolled: light-dark(var(--nav-pill-bg-scrolled-light), var(--nav-pill-bg-scrolled-dark));
+    --hero-dot-inactive: light-dark(var(--hero-dot-inactive-light), var(--hero-dot-inactive-dark));
     --scrollbar-track: light-dark(#ececef, #09090d);
     --scrollbar-thumb: light-dark(rgba(17, 19, 28, 0.25), rgba(255, 255, 255, 0.24));
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);

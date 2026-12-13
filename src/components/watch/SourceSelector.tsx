@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "motion/react";
-import { RefreshCw, Server, Sparkles } from "lucide-react";
+import { ChevronDown, RefreshCw, Server, Sparkles } from "lucide-react";
 import type { AnimeProviderMeta } from "@/types/anime";
 
 interface SourceSelectorProps {
@@ -86,40 +86,29 @@ export function SourceSelector({
         </div>
       </div>
 
-      {/* Providers Row */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 mr-1">
+      {/* Server Dropdown Row */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
           <Server className="h-3.5 w-3.5 text-slate-300" />
-          Servers:
+          Server
         </span>
-        <button
-          type="button"
-          onClick={() => onSelectProvider("")}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-            selectedProvider === ""
-              ? "bf-pill-active"
-              : "glass-pill text-slate-200 hover:text-[var(--text-primary)]"
-          }`}
-        >
-          ⚡ Auto (Fastest)
-        </button>
-        {providers.map((p) => {
-          const active = selectedProvider === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => onSelectProvider(p.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                active
-                  ? "bf-pill-active"
-                  : "glass-pill text-slate-200 hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {p.label || `${p.emoji} ${p.displayName}`}
-            </button>
-          );
-        })}
+        <div className="relative">
+          <select
+            aria-label="Select stream server"
+            value={selectedProvider}
+            disabled={loading}
+            onChange={(e) => onSelectProvider(e.target.value)}
+            className="appearance-none rounded-full bg-[var(--select-bg)] border border-white/10 pl-3.5 pr-9 py-1.5 text-xs font-semibold text-slate-100 focus:border-[var(--glass-border-hover)] focus:outline-none cursor-pointer disabled:opacity-60 min-w-[165px]"
+          >
+            <option value="">⚡ Auto (Fastest)</option>
+            {providers.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label || `${p.emoji} ${p.displayName}`}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+        </div>
       </div>
     </div>
   );

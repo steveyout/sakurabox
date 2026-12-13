@@ -44,11 +44,15 @@ export function Navbar() {
   const showBack = pathname.startsWith("/anime/") || pathname.startsWith("/watch/");
 
   return (
-    <header className="fixed top-0 inset-x-0 z-40 pointer-events-none keep-dark">
-      {/* BoredFlix top atmospheric scrim */}
+    <header className="fixed top-0 inset-x-0 z-40 pointer-events-none">
+      {/* Adaptive Top Atmospheric Scrim */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/65 via-black/25 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-28"
+        style={{
+          background:
+            "linear-gradient(to bottom, var(--nav-scrim-top) 0%, var(--nav-scrim-mid) 52%, transparent 100%)",
+        }}
       />
 
       <nav
@@ -62,7 +66,7 @@ export function Navbar() {
               type="button"
               onClick={() => router.back()}
               aria-label="Go back"
-              className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-white/15 bg-black/50 backdrop-blur-xl text-white hover:bg-white/15 transition-colors cursor-pointer"
+              className="h-9 w-9 inline-flex items-center justify-center rounded-full glass-pill text-slate-100 hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -78,11 +82,14 @@ export function Navbar() {
         {/* Right (Desktop): Unified Floating Frosted Pill */}
         <div
           className={cn(
-            "hidden md:flex items-center gap-1 rounded-full p-1.5 border border-white/[0.1] backdrop-blur-2xl backdrop-saturate-150 pointer-events-auto transition-all duration-300",
+            "hidden md:flex items-center gap-1 rounded-full p-1.5 border border-[var(--glass-border)] backdrop-blur-2xl backdrop-saturate-150 pointer-events-auto transition-all duration-300",
             scrolled
-              ? "bg-black/75 shadow-[0_10px_40px_rgba(0,0,0,0.45)]"
-              : "bg-black/40 shadow-[0_10px_40px_rgba(0,0,0,0.3)]"
+              ? "shadow-[0_10px_40px_var(--glass-shadow)]"
+              : "shadow-[0_10px_40px_var(--glass-shadow)]"
           )}
+          style={{
+            backgroundColor: scrolled ? "var(--nav-pill-bg-scrolled)" : "var(--nav-pill-bg)",
+          }}
         >
           <div className="flex items-center gap-0.5">
             {NAV_ITEMS.map((item) => {
@@ -97,14 +104,14 @@ export function Navbar() {
                   href={item.href}
                   className={cn(
                     "relative flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium transition-colors",
-                    active ? "text-[#09090d]" : "text-white/75 hover:text-white"
+                    active ? "text-[var(--cta-text)]" : "text-slate-300 hover:text-[var(--text-primary)]"
                   )}
                 >
                   {active && (
                     <motion.span
                       layoutId="desktop-nav-pill"
                       transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 rounded-full bg-white shadow-[0_4px_16px_rgba(255,255,255,0.2)]"
+                      className="absolute inset-0 rounded-full bf-pill-active"
                     />
                   )}
                   {active && <Icon className="relative z-10 h-3.5 w-3.5" />}
@@ -114,14 +121,14 @@ export function Navbar() {
             })}
           </div>
 
-          <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-white/15" />
+          <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-[var(--glass-border)]" />
 
           <button
             type="button"
             onClick={openSearch}
             title="Search Anime (Ctrl+K)"
             aria-label="Search anime"
-            className="h-9 w-9 inline-flex items-center justify-center rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="h-9 w-9 inline-flex items-center justify-center rounded-full text-slate-200 hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
           >
             <Search className="h-4 w-4" />
           </button>
@@ -132,7 +139,7 @@ export function Navbar() {
             <div className="flex items-center gap-1 pl-0.5">
               <Link
                 href="/watchlist"
-                className="flex items-center gap-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 pl-1.5 pr-3 py-1 transition-colors"
+                className="flex items-center gap-2 rounded-full glass-pill hover:bg-[var(--surface-hover)] pl-1.5 pr-3 py-1 transition-colors"
               >
                 {user.avatar?.medium ? (
                   <img
@@ -141,7 +148,7 @@ export function Navbar() {
                     className="h-6 w-6 rounded-full object-cover"
                   />
                 ) : (
-                  <span className="h-6 w-6 rounded-full bg-white text-[#09090d] flex items-center justify-center text-xs font-bold">
+                  <span className="h-6 w-6 rounded-full bf-pill-active flex items-center justify-center text-xs font-bold">
                     {user.name[0]}
                   </span>
                 )}
@@ -154,7 +161,7 @@ export function Navbar() {
                 onClick={() => void logout()}
                 title="Sign out of AniList"
                 aria-label="Sign out of AniList"
-                className="h-9 w-9 inline-flex items-center justify-center rounded-full text-white/75 hover:text-rose-300 hover:bg-white/10 transition-colors cursor-pointer"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-full text-slate-300 hover:text-rose-400 hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -163,7 +170,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={login}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/12 text-xs font-semibold text-white transition-colors cursor-pointer ml-0.5"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full glass-pill hover:bg-[var(--surface-hover)] text-xs font-semibold text-white transition-colors cursor-pointer ml-0.5"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span>AniList</span>
@@ -177,7 +184,7 @@ export function Navbar() {
             type="button"
             onClick={openSearch}
             aria-label="Search anime"
-            className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-white/12 bg-black/55 backdrop-blur-xl text-white hover:bg-white/15 transition-colors cursor-pointer"
+            className="h-10 w-10 inline-flex items-center justify-center rounded-full glass-pill text-slate-100 hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
           >
             <Search className="h-4 w-4" />
           </button>
@@ -188,7 +195,7 @@ export function Navbar() {
             <Link
               href="/watchlist"
               aria-label={`Signed in as ${user.name}`}
-              className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-white/15 bg-black/55 backdrop-blur-xl overflow-hidden"
+              className="h-10 w-10 inline-flex items-center justify-center rounded-full glass-pill overflow-hidden"
             >
               {user.avatar?.medium ? (
                 <img
@@ -205,7 +212,7 @@ export function Navbar() {
               type="button"
               onClick={login}
               aria-label="Connect AniList"
-              className="h-10 px-3 inline-flex items-center justify-center gap-1 rounded-full border border-white/12 bg-black/55 backdrop-blur-xl text-xs font-semibold text-white cursor-pointer"
+              className="h-10 px-3 inline-flex items-center justify-center gap-1 rounded-full glass-pill text-xs font-semibold text-white cursor-pointer"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span>AniList</span>

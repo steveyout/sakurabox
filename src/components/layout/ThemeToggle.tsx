@@ -61,7 +61,7 @@ export function ThemeToggle() {
       type="button"
       onClick={handleToggle}
       title="Toggle light/dark theme"
-      className="h-8 w-8 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-full glass-pill text-slate-200 hover:text-white hover:border-[#ff6b9d]/50 transition-colors cursor-pointer"
+      className="h-8 w-8 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-full glass-pill text-slate-200 hover:text-[var(--text-primary)] hover:border-[var(--glass-border-hover)] transition-colors cursor-pointer"
     >
       {/* When currently light, Sun is shown -> clicking switches to dark */}
       <span className="theme-icon-sun items-center justify-center">
