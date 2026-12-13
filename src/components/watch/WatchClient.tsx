@@ -116,7 +116,9 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
   const [selectedChunk, setSelectedChunk] = useState(() =>
     Math.floor((episode - 1) / 50)
   );
+  const [failoverResumeTime, setFailoverResumeTime] = useState<number | null>(null);
   const syncedAniListRef = useRef(false);
+  const prewarmedEpRef = useRef<number | null>(null);
   const activeEpisodeRef = useRef<HTMLDivElement>(null);
   const episodeScrollRef = useRef<HTMLDivElement>(null);
   const triedProvidersRef = useRef<Set<string>>(new Set());
@@ -133,7 +135,14 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     triedProvidersRef.current.clear();
     autoFailoverCountRef.current = 0;
     activeProviderIdRef.current = "";
+    prewarmedEpRef.current = null;
   }, [anime.id, episode, audio]);
+
+  // Clear failover timestamp only when switching to another anime or episode
+  useEffect(() => {
+    const t = setTimeout(() => setFailoverResumeTime(null), 0);
+    return () => clearTimeout(t);
+  }, [anime.id, episode]);
 
   // Apply persisted audio/provider preference once localStorage hydrates
   useEffect(() => {
@@ -426,16 +435,22 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
     return () => clearTimeout(t);
   }, [episode, epViewMode, selectedChunk]);
 
-  const handleStreamFailure = useCallback(() => {
-    if (activeSourceIndex + 1 < sources.length) {
-      setActiveSourceIndex((prev) => prev + 1);
-      return;
-    }
-    if (tryFailoverProvider()) {
-      return;
-    }
-    setStreamError("Playback failed on this mirror. Please choose another server.");
-  }, [activeSourceIndex, sources.length, tryFailoverProvider]);
+  const handleStreamFailure = useCallback(
+    (resumeAt?: number) => {
+      if (resumeAt && resumeAt > 5) {
+        setFailoverResumeTime(resumeAt);
+      }
+      if (activeSourceIndex + 1 < sources.length) {
+        setActiveSourceIndex((prev) => prev + 1);
+        return;
+      }
+      if (tryFailoverProvider()) {
+        return;
+      }
+      setStreamError("Playback failed on this mirror. Please choose another server.");
+    },
+    [activeSourceIndex, sources.length, tryFailoverProvider]
+  );
 
   const handleProgress = useCallback(
     (currentTime: number, duration: number) => {
@@ -452,6 +467,28 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
         audio,
         updatedAt: Date.now(),
       });
+
+      if (
+        episode < totalEpisodes &&
+        duration > 0 &&
+        currentTime / duration >= 0.75 &&
+        prewarmedEpRef.current !== episode + 1
+      ) {
+        prewarmedEpRef.current = episode + 1;
+        const prewarmParams = new URLSearchParams({
+          anilistId: String(anime.id),
+          ep: String(episode + 1),
+          audio,
+          title: sanitizeTitleParam(title) || title,
+        });
+        const safeAlt = altTitle ? sanitizeTitleParam(altTitle) : "";
+        if (safeAlt) prewarmParams.set("altTitle", safeAlt);
+        if (anime.idMal) prewarmParams.set("malId", String(anime.idMal));
+        if (selectedProvider) prewarmParams.set("provider", selectedProvider);
+        void fetch(`/api/stream?${prewarmParams.toString()}`, {
+          cache: "no-store",
+        }).catch(() => {});
+      }
 
       if (duration > 0 && currentTime / duration >= 0.8) {
         markEpisodeWatched(anime.id, episode);
@@ -482,9 +519,12 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
       upsertContinueWatching,
       anime,
       title,
+      altTitle,
       cover,
       episode,
+      totalEpisodes,
       audio,
+      selectedProvider,
       markEpisodeWatched,
       authenticated,
       prefs.anilistAutoSync,
@@ -631,7 +671,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
             onNextEpisode={() => goToEpisode(episode + 1)}
             hasPrevEpisode={hasPrevEpisode}
             onPrevEpisode={() => goToEpisode(episode - 1)}
-            initialTime={initialResumeTime}
+            initialTime={failoverResumeTime ?? initialResumeTime}
             ambientMode={prefs.ambientMode}
             onToggleAmbient={() => updatePrefs({ ambientMode: !prefs.ambientMode })}
             theaterMode={theaterMode}

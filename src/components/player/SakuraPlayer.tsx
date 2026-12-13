@@ -121,7 +121,7 @@ interface SakuraPlayerProps {
   subtitlePosition: "bottom" | "raised";
   onChangeSubtitlePosition: (pos: "bottom" | "raised") => void;
   onProgress?: (currentTime: number, duration: number) => void;
-  onStreamFailure?: () => void;
+  onStreamFailure?: (resumeAt?: number) => void;
   loadingStream: boolean;
   streamError?: string | null;
 }
@@ -215,6 +215,8 @@ export function SakuraPlayer({
   const [isRemoteCasting, setIsRemoteCasting] = useState(false);
   const [castHint, setCastHint] = useState<string | null>(null);
   const castHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [failoverNotice, setFailoverNotice] = useState<string | null>(null);
+  const failoverNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeSource = sources[activeSourceIndex] || sources[0] || null;
 
@@ -280,22 +282,50 @@ export function SakuraPlayer({
     let mediaRecoveryAttempts = 0;
     let networkRecoveryAttempts = 0;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let stallFreezeTimer: ReturnType<typeof setInterval> | null = null;
     let isDisposed = false;
+    let failedOver = false;
+    let levelFragUrls: string[] = [];
+    const prefetchedUrls = new Set<string>();
+    const prefetchController = new AbortController();
+    const stallTimes: number[] = [];
+    let lastPlayPos = video.currentTime;
+    let stalledSince = 0;
+
+    const triggerFailover = (reason: string) => {
+      if (failedOver || isDisposed) return;
+      failedOver = true;
+      const resumeAt = video.currentTime > 5 ? video.currentTime : undefined;
+      setFailoverNotice(reason);
+      if (failoverNoticeTimerRef.current) clearTimeout(failoverNoticeTimerRef.current);
+      failoverNoticeTimerRef.current = setTimeout(() => setFailoverNotice(null), 4000);
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
+      }
+      onStreamFailure?.(resumeAt);
+    };
 
     if (isHls && Hls.isSupported()) {
       const hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
+        startLevel: -1,
+        capLevelToPlayerSize: true,
+        startFragPrefetch: true,
+        abrEwmaDefaultEstimate: 1_500_000,
+        abrBandWidthFactor: 0.9,
+        abrBandWidthUpFactor: 0.75,
         maxBufferLength: 60,
         maxMaxBufferLength: 120,
-        maxBufferSize: 90 * 1000 * 1000,
+        maxBufferSize: 100 * 1000 * 1000,
         maxBufferHole: 0.8,
         backBufferLength: 30,
         highBufferWatchdogPeriod: 3,
         nudgeMaxRetry: 5,
-        fragLoadingMaxRetry: 4,
-        fragLoadingRetryDelay: 700,
-        fragLoadingTimeOut: 20000,
+        fragLoadingMaxRetry: 5,
+        fragLoadingRetryDelay: 600,
+        fragLoadingTimeOut: 18000,
         manifestLoadingMaxRetry: 3,
         levelLoadingMaxRetry: 3,
       });
@@ -315,8 +345,69 @@ export function SakuraPlayer({
         }
       });
 
+      hls.on(Hls.Events.LEVEL_LOADED, (_e, data) => {
+        levelFragUrls = data.details.fragments
+          .map((f) => f.url)
+          .filter(Boolean);
+      });
+
+      hls.on(Hls.Events.FRAG_LOADING, (_e, data) => {
+        const currentUrl = data.frag?.url;
+        if (!currentUrl || levelFragUrls.length === 0) return;
+        const idx = levelFragUrls.indexOf(currentUrl);
+        if (idx < 0) return;
+        for (const offset of [1, 2]) {
+          const nextUrl = levelFragUrls[idx + offset];
+          if (!nextUrl || prefetchedUrls.has(nextUrl)) continue;
+          if (prefetchedUrls.size >= 120) prefetchedUrls.clear();
+          prefetchedUrls.add(nextUrl);
+          void fetch(nextUrl, {
+            mode: "cors",
+            credentials: "omit",
+            signal: prefetchController.signal,
+          })
+            .then((r) => (r.ok ? r.arrayBuffer() : null))
+            .catch(() => {});
+        }
+      });
+
+      stallFreezeTimer = setInterval(() => {
+        if (isDisposed || failedOver) return;
+        if (!video.paused && !video.ended && video.readyState < 3) {
+          if (Math.abs(video.currentTime - lastPlayPos) < 0.05) {
+            if (!stalledSince) {
+              stalledSince = Date.now();
+            } else if (Date.now() - stalledSince >= 12000) {
+              triggerFailover("Slow mirror detected — switching server...");
+            }
+          } else {
+            lastPlayPos = video.currentTime;
+            stalledSince = 0;
+          }
+        } else {
+          lastPlayPos = video.currentTime;
+          stalledSince = 0;
+        }
+      }, 2000);
+
       hls.on(Hls.Events.ERROR, (_e, data) => {
-        if (!data.fatal || isDisposed) return;
+        if (isDisposed || failedOver) return;
+        if (!data.fatal) {
+          if (
+            data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR ||
+            data.details === Hls.ErrorDetails.FRAG_LOAD_TIMEOUT
+          ) {
+            const now = Date.now();
+            stallTimes.push(now);
+            while (stallTimes.length > 0 && now - stallTimes[0] > 35000) {
+              stallTimes.shift();
+            }
+            if (stallTimes.length >= 3) {
+              triggerFailover("Slow mirror detected — switching server...");
+            }
+          }
+          return;
+        }
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRecoveryAttempts < 3) {
           networkRecoveryAttempts += 1;
           setBuffering(true);
@@ -332,8 +423,7 @@ export function SakuraPlayer({
           hls.recoverMediaError();
           return;
         }
-        hls.destroy();
-        onStreamFailure?.();
+        triggerFailover("Stream error — switching server...");
       });
     } else if (isHls && video.canPlayType("application/vnd.apple.mpegurl")) {
       video.src = url;
@@ -345,7 +435,9 @@ export function SakuraPlayer({
 
     return () => {
       isDisposed = true;
+      prefetchController.abort();
       if (retryTimer) clearTimeout(retryTimer);
+      if (stallFreezeTimer) clearInterval(stallFreezeTimer);
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
@@ -941,7 +1033,10 @@ export function SakuraPlayer({
             }
           }}
           onError={() => {
-            if (activeSource) onStreamFailure?.();
+            if (activeSource) {
+              const t = videoRef.current?.currentTime;
+              onStreamFailure?.(t && t > 5 ? t : undefined);
+            }
           }}
           className="h-full w-full object-contain bg-black"
         >
@@ -974,6 +1069,13 @@ export function SakuraPlayer({
         {castHint && (
           <div className="absolute top-14 right-4 z-30 max-w-xs px-3.5 py-2 rounded-2xl bg-black/85 border border-white/25 text-xs text-slate-100 shadow-xl backdrop-blur-md">
             {castHint}
+          </div>
+        )}
+
+        {/* Auto-Failover Notice Toast */}
+        {failoverNotice && (
+          <div className="pointer-events-none absolute top-14 left-4 z-30 px-3.5 py-2 rounded-full bg-black/85 border border-white/20 text-xs font-medium text-white shadow-xl backdrop-blur-md">
+            {failoverNotice}
           </div>
         )}
 
