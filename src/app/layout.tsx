@@ -81,15 +81,15 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-dvh flex flex-col selection:bg-[#ff6b9d]/30">
-        {/* Ambient Sakura & Lavender Background Orbs */}
+      <body className="min-h-dvh flex flex-col selection:bg-white/25">
+        {/* Subtle neutral obsidian ambient glow */}
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+          className="pointer-events-none fixed inset-0 -z-10 overflow-hidden opacity-30"
         >
-          <div className="ambient-orb-a absolute -top-40 -left-32 h-[520px] w-[520px] rounded-full bg-[#ff6b9d]/12 blur-[130px]" />
-          <div className="ambient-orb-b absolute top-1/3 -right-40 h-[560px] w-[560px] rounded-full bg-[#a78bfa]/12 blur-[140px]" />
-          <div className="ambient-orb-a absolute -bottom-48 left-1/3 h-[460px] w-[460px] rounded-full bg-[#38bdf8]/8 blur-[130px]" />
+          <div className="ambient-orb-a absolute -top-40 -left-32 h-[520px] w-[520px] rounded-full bg-slate-500/18 blur-[150px]" />
+          <div className="ambient-orb-b absolute top-1/3 -right-40 h-[560px] w-[560px] rounded-full bg-indigo-500/12 blur-[160px]" />
+          <div className="ambient-orb-a absolute -bottom-48 left-1/3 h-[460px] w-[460px] rounded-full bg-zinc-400/10 blur-[150px]" />
         </div>
 
         <AppProviders>

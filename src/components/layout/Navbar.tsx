@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import {
+  ArrowLeft,
   Bookmark,
   Calendar,
   Compass,
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { openSearch } = useSearch();
   const { authenticated, user, login, logout } = useAuth();
   const [scrolled, setScrolled] = useState(false);
@@ -39,84 +41,98 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const showBack = pathname.startsWith("/anime/") || pathname.startsWith("/watch/");
+
   return (
-    <header className="fixed top-0 inset-x-0 z-40 px-2.5 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pointer-events-none">
+    <header className="fixed top-0 inset-x-0 z-40 pointer-events-none keep-dark">
+      {/* BoredFlix top atmospheric scrim */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/65 via-black/25 to-transparent"
+      />
+
       <nav
         aria-label="Primary Navigation"
-        className={cn(
-          "mx-auto max-w-7xl rounded-full px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3 min-w-0 pointer-events-auto transition-all duration-300",
-          scrolled
-            ? "glass-nav shadow-2xl"
-            : "bg-black/35 backdrop-blur-xl border border-white/[0.1]"
-        )}
+        className="relative mx-auto max-w-7xl px-3 sm:px-6 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between gap-2 min-w-0"
       >
-        {/* Brand Logo */}
-        <Link
-          href="/"
-          className="flex items-center gap-2 sm:gap-2.5 group shrink-0 pl-0.5"
-        >
-          <SakuraLogo className="h-7 w-7 sm:h-9 sm:w-9 transition-transform duration-300 group-hover:scale-105 group-hover:rotate-12 drop-shadow-[0_0_10px_rgba(255,107,157,0.45)]" />
-          <span className="font-display text-sm sm:text-lg font-bold tracking-tight text-white">
-            Sakura<span className="text-[#ff6b9d]">Box</span>
-          </span>
-        </Link>
-
-        {/* Desktop Pill Links (hidden on mobile; mobile uses MobileBottomNav) */}
-        <div className="hidden md:flex items-center gap-1 rounded-full bg-white/[0.05] p-1 border border-white/[0.08]">
-          {NAV_ITEMS.map((item) => {
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "relative flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium transition-colors",
-                  active
-                    ? "text-white"
-                    : "text-slate-300 hover:text-white"
-                )}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="desktop-nav-pill"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#ff6b9d]/30 to-[#a78bfa]/30 border border-[#ff6b9d]/45 shadow-sm shadow-[#ff6b9d]/25"
-                  />
-                )}
-                <Icon className="relative z-10 h-4 w-4 text-[#ff6b9d]" />
-                <span className="relative z-10">{item.label}</span>
-              </Link>
-            );
-          })}
+        {/* Left: Back arrow on detail/watch + Brand Logo */}
+        <div className="flex items-center gap-2 pointer-events-auto shrink-0">
+          {showBack && (
+            <button
+              type="button"
+              onClick={() => router.back()}
+              aria-label="Go back"
+              className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-white/15 bg-black/50 backdrop-blur-xl text-white hover:bg-white/15 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+          )}
+          <Link href="/" className="flex items-center gap-2 group pl-0.5">
+            <SakuraLogo className="h-9 w-9 sm:h-10 sm:w-10 transition-transform duration-300 group-hover:scale-105" />
+            <span className="font-display text-base sm:text-lg font-bold tracking-tight text-white">
+              SakuraBox
+            </span>
+          </Link>
         </div>
 
-        {/* Right Pill Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
-          {/* Desktop Search Pill */}
+        {/* Right (Desktop): Unified Floating Frosted Pill */}
+        <div
+          className={cn(
+            "hidden md:flex items-center gap-1 rounded-full p-1.5 border border-white/[0.1] backdrop-blur-2xl backdrop-saturate-150 pointer-events-auto transition-all duration-300",
+            scrolled
+              ? "bg-black/75 shadow-[0_10px_40px_rgba(0,0,0,0.45)]"
+              : "bg-black/40 shadow-[0_10px_40px_rgba(0,0,0,0.3)]"
+          )}
+        >
+          <div className="flex items-center gap-0.5">
+            {NAV_ITEMS.map((item) => {
+              const active =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "relative flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-medium transition-colors",
+                    active ? "text-[#09090d]" : "text-white/75 hover:text-white"
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="desktop-nav-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-full bg-white shadow-[0_4px_16px_rgba(255,255,255,0.2)]"
+                    />
+                  )}
+                  {active && <Icon className="relative z-10 h-3.5 w-3.5" />}
+                  <span className="relative z-10">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+
+          <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-white/15" />
+
           <button
             type="button"
             onClick={openSearch}
-            className="hidden md:flex items-center gap-2.5 px-4 py-1.5 rounded-full glass-pill text-sm text-slate-300 hover:text-white hover:border-[#ff6b9d]/45 transition-colors cursor-pointer"
+            title="Search Anime (Ctrl+K)"
+            aria-label="Search anime"
+            className="h-9 w-9 inline-flex items-center justify-center rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
-            <Search className="h-4 w-4 text-[#ff6b9d]" />
-            <span>Search...</span>
-            <kbd className="ml-0.5 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-mono text-slate-300">
-              Ctrl K
-            </kbd>
+            <Search className="h-4 w-4" />
           </button>
 
           <ThemeToggle />
 
-          {/* AniList Account Pill */}
           {authenticated && user ? (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1 pl-0.5">
               <Link
                 href="/watchlist"
-                className="flex items-center gap-2 rounded-full glass-pill pl-1.5 pr-3.5 py-1 hover:border-[#ff6b9d]/45 transition-colors"
+                className="flex items-center gap-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 pl-1.5 pr-3 py-1 transition-colors"
               >
                 {user.avatar?.medium ? (
                   <img
@@ -125,11 +141,11 @@ export function Navbar() {
                     className="h-6 w-6 rounded-full object-cover"
                   />
                 ) : (
-                  <span className="h-6 w-6 rounded-full bg-[#ff6b9d]/30 flex items-center justify-center text-xs font-bold">
+                  <span className="h-6 w-6 rounded-full bg-white text-[#09090d] flex items-center justify-center text-xs font-bold">
                     {user.name[0]}
                   </span>
                 )}
-                <span className="text-xs sm:text-sm font-medium text-white max-w-[90px] truncate">
+                <span className="text-xs font-medium text-white max-w-[84px] truncate">
                   {user.name}
                 </span>
               </Link>
@@ -138,7 +154,7 @@ export function Navbar() {
                 onClick={() => void logout()}
                 title="Sign out of AniList"
                 aria-label="Sign out of AniList"
-                className="p-2 rounded-full glass-pill text-slate-300 hover:text-rose-300 hover:border-rose-400/40 transition-colors cursor-pointer"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-full text-white/75 hover:text-rose-300 hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -147,9 +163,51 @@ export function Navbar() {
             <button
               type="button"
               onClick={login}
-              className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-full glass-pill text-xs sm:text-sm font-medium text-white hover:border-[#ff6b9d]/50 hover:bg-[#ff6b9d]/15 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/12 text-xs font-semibold text-white transition-colors cursor-pointer ml-0.5"
             >
-              <LogIn className="h-4 w-4 text-[#ff6b9d]" />
+              <LogIn className="h-3.5 w-3.5" />
+              <span>AniList</span>
+            </button>
+          )}
+        </div>
+
+        {/* Right (Mobile): Circular Search / Theme / AniList Buttons */}
+        <div className="flex md:hidden items-center gap-1.5 pointer-events-auto shrink-0">
+          <button
+            type="button"
+            onClick={openSearch}
+            aria-label="Search anime"
+            className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-white/12 bg-black/55 backdrop-blur-xl text-white hover:bg-white/15 transition-colors cursor-pointer"
+          >
+            <Search className="h-4 w-4" />
+          </button>
+
+          <ThemeToggle />
+
+          {authenticated && user ? (
+            <Link
+              href="/watchlist"
+              aria-label={`Signed in as ${user.name}`}
+              className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-white/15 bg-black/55 backdrop-blur-xl overflow-hidden"
+            >
+              {user.avatar?.medium ? (
+                <img
+                  src={user.avatar.medium}
+                  alt={user.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="text-xs font-bold text-white">{user.name[0]}</span>
+              )}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={login}
+              aria-label="Connect AniList"
+              className="h-10 px-3 inline-flex items-center justify-center gap-1 rounded-full border border-white/12 bg-black/55 backdrop-blur-xl text-xs font-semibold text-white cursor-pointer"
+            >
+              <LogIn className="h-3.5 w-3.5" />
               <span>AniList</span>
             </button>
           )}

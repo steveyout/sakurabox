@@ -207,7 +207,7 @@ export function SakuraPlayer({
   const [cues, setCues] = useState<VttCue[]>([]);
 
   // Ambient glow color
-  const [ambientRgb, setAmbientRgb] = useState<string>(accentColor || "#ff6b9d");
+  const [ambientRgb, setAmbientRgb] = useState<string>(accentColor || "#e4e4e7");
 
   // Auto-next countdown
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
@@ -981,12 +981,12 @@ export function SakuraPlayer({
 
         {/* Cast / AirPlay Hint Toast */}
         {castHint && (
-          <div className="absolute top-14 right-4 z-30 max-w-xs px-3.5 py-2 rounded-2xl bg-black/85 border border-[#ff6b9d]/40 text-xs text-slate-100 shadow-xl backdrop-blur-md">
+          <div className="absolute top-14 right-4 z-30 max-w-xs px-3.5 py-2 rounded-2xl bg-black/85 border border-white/25 text-xs text-slate-100 shadow-xl backdrop-blur-md">
             {castHint}
           </div>
         )}
 
-        {/* IntroDB Floating Skip Button */}
+        {/* IntroDB / AniSkip Floating Skip Button */}
         {activeSkipSegment && !nextCountdown && (
           <div
             className={`absolute right-4 sm:right-6 z-20 flex items-center gap-1.5 transition-all duration-200 ${
@@ -996,11 +996,11 @@ export function SakuraPlayer({
             <button
               type="button"
               onClick={handleSkipActiveSegment}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full sakura-gradient-btn text-xs sm:text-sm font-semibold text-white shadow-xl cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-[#09090d] text-xs sm:text-sm font-semibold shadow-xl hover:bg-white/90 cursor-pointer"
             >
               <SkipForward className="h-4 w-4" />
               {activeSkipSegment.label}
-              <kbd className="hidden sm:inline-block rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] font-mono">
+              <kbd className="hidden sm:inline-block rounded-full bg-black/10 px-1.5 py-0.5 text-[10px] font-mono">
                 S
               </kbd>
             </button>
@@ -1040,18 +1040,18 @@ export function SakuraPlayer({
                 bumpControls();
               }}
               aria-label={playing ? "Pause video" : "Play video"}
-              className={`h-16 w-16 sm:h-20 sm:w-20 rounded-full flex items-center justify-center border border-white/25 backdrop-blur-xl shadow-2xl transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
+              className={`h-16 w-16 sm:h-20 sm:w-20 rounded-full flex items-center justify-center border backdrop-blur-xl shadow-2xl transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
                 !playing || controlsVisible ? "pointer-events-auto" : "pointer-events-none"
               } ${
                 playing
-                  ? "bg-black/45 text-white hover:bg-black/60 hover:border-[#ff6b9d]/60"
-                  : "sakura-gradient-btn text-white shadow-[#ff6b9d]/40"
+                  ? "bg-black/50 border-white/25 text-white hover:bg-black/70 hover:border-white/50"
+                  : "bg-white border-white text-[#09090d] shadow-[0_8px_32px_rgba(255,255,255,0.28)]"
               }`}
             >
               {playing ? (
                 <Pause className="h-7 w-7 sm:h-8 sm:w-8 fill-white" />
               ) : (
-                <Play className="h-7 w-7 sm:h-8 sm:w-8 fill-white ml-1" />
+                <Play className="h-7 w-7 sm:h-8 sm:w-8 fill-[#09090d] ml-1" />
               )}
             </button>
           </div>
@@ -1060,7 +1060,7 @@ export function SakuraPlayer({
         {/* Loading / Error State */}
         {(loadingStream || buffering) && !streamError && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/45 backdrop-blur-xs">
-            <Loader2 className="h-10 w-10 text-[#ff6b9d] animate-spin" />
+            <Loader2 className="h-10 w-10 text-white animate-spin" />
             <span className="text-xs sm:text-sm font-medium text-slate-200">
               {loadingStream ? "Loading your episode..." : "Buffering..."}
             </span>
@@ -1082,7 +1082,7 @@ export function SakuraPlayer({
         {nextCountdown !== null && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-md z-20 p-4">
             <div className="glass-panel-strong rounded-3xl p-6 max-w-sm w-full text-center space-y-4">
-              <p className="text-xs uppercase tracking-wider text-[#ff6b9d] font-semibold">
+              <p className="text-xs uppercase tracking-wider text-white/65 font-semibold">
                 Up Next
               </p>
               <h3 className="font-display text-lg font-bold text-white">
@@ -1182,10 +1182,10 @@ export function SakuraPlayer({
                   );
                   const color =
                     seg.type === "intro"
-                      ? "bg-[#ff6b9d]/85"
+                      ? "bg-amber-300/85"
                       : seg.type === "recap"
                       ? "bg-amber-400/85"
-                      : "bg-[#a78bfa]/85";
+                      : "bg-sky-300/85";
                   return (
                     <div
                       key={`${seg.type}-${seg.start}`}
@@ -1196,7 +1196,7 @@ export function SakuraPlayer({
                   );
                 })}
               <div
-                className="absolute inset-y-0 left-0 z-20 bg-gradient-to-r from-[#ff6b9d] to-[#a78bfa]"
+                className="absolute inset-y-0 left-0 z-20 bg-white"
                 style={{ width: `${playedPct}%` }}
               />
             </div>
@@ -1266,7 +1266,7 @@ export function SakuraPlayer({
                       setMuted(val === 0);
                     }
                   }}
-                  className="hidden md:block w-16 accent-[#ff6b9d] cursor-pointer"
+                  className="hidden md:block w-16 accent-white cursor-pointer"
                 />
               </div>
 
@@ -1285,7 +1285,7 @@ export function SakuraPlayer({
                 }
                 aria-label="Subtitles"
                 className={`p-1.5 sm:p-2 rounded-xl hover:bg-white/10 transition-colors cursor-pointer ${
-                  selectedSubIdx >= 0 ? "text-[#ff6b9d]" : "text-slate-300"
+                  selectedSubIdx >= 0 ? "text-white" : "text-white/55"
                 }`}
               >
                 <Captions className="h-4 w-4" />
@@ -1319,7 +1319,7 @@ export function SakuraPlayer({
                 title="Toggle Ambient Cinema Glow (A)"
                 aria-label="Toggle Ambient Cinema Glow"
                 className={`hidden sm:inline-flex p-1.5 sm:p-2 rounded-xl hover:bg-white/10 cursor-pointer ${
-                  ambientMode ? "text-[#ff6b9d]" : "text-slate-400"
+                  ambientMode ? "text-white" : "text-white/50"
                 }`}
               >
                 <Sparkles className="h-4 w-4" />
@@ -1332,7 +1332,7 @@ export function SakuraPlayer({
                 title="Theater Mode (T)"
                 aria-label="Toggle Theater Mode"
                 className={`hidden lg:inline-flex p-1.5 sm:p-2 rounded-xl hover:bg-white/10 cursor-pointer ${
-                  theaterMode ? "text-[#a78bfa]" : "text-slate-300"
+                  theaterMode ? "text-white" : "text-white/60"
                 }`}
               >
                 <Monitor className="h-4 w-4" />
@@ -1361,7 +1361,7 @@ export function SakuraPlayer({
                 }
                 aria-label="Cast or AirPlay"
                 className={`p-1.5 sm:p-2 rounded-xl hover:bg-white/10 cursor-pointer transition-colors ${
-                  isRemoteCasting ? "text-[#ff6b9d]" : "text-slate-300"
+                  isRemoteCasting ? "text-white bg-white/15" : "text-white/65"
                 }`}
               >
                 <Cast className="h-4 w-4" />
@@ -1396,7 +1396,7 @@ export function SakuraPlayer({
                     className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs text-slate-200 hover:bg-white/10 cursor-pointer"
                   >
                     <span>Off</span>
-                    {selectedSubIdx === -1 && <Check className="h-3.5 w-3.5 text-[#ff6b9d]" />}
+                    {selectedSubIdx === -1 && <Check className="h-3.5 w-3.5 text-white" />}
                   </button>
                   <div className="max-h-36 overflow-y-auto sakura-scroll space-y-0.5">
                     {subtitles.map((sub, i) => (
@@ -1411,7 +1411,7 @@ export function SakuraPlayer({
                       >
                         <span className="truncate">{sub.label}</span>
                         {selectedSubIdx === i && (
-                          <Check className="h-3.5 w-3.5 text-[#ff6b9d] shrink-0" />
+                          <Check className="h-3.5 w-3.5 text-white shrink-0" />
                         )}
                       </button>
                     ))}
@@ -1427,7 +1427,7 @@ export function SakuraPlayer({
                             onClick={() => onChangeSubtitleSize(sz)}
                             className={`px-2 py-0.5 rounded-lg text-[11px] uppercase cursor-pointer ${
                               subtitleSize === sz
-                                ? "bg-[#ff6b9d]/30 text-white"
+                                ? "bg-white text-[#09090d] font-semibold"
                                 : "bg-white/5 text-slate-400"
                             }`}
                           >
@@ -1454,7 +1454,7 @@ export function SakuraPlayer({
                             aria-label={`Subtitle color ${c.id}`}
                             className={`h-5 w-5 rounded-full flex items-center justify-center border cursor-pointer ${
                               subtitleColor === c.id
-                                ? "border-[#ff6b9d] scale-110"
+                                ? "border-white scale-110"
                                 : "border-white/20 opacity-80"
                             }`}
                           >
@@ -1480,7 +1480,7 @@ export function SakuraPlayer({
                             onClick={() => onChangeSubtitleBgOpacity(bg.id)}
                             className={`px-1.5 py-0.5 rounded-lg text-[10px] cursor-pointer ${
                               subtitleBgOpacity === bg.id
-                                ? "bg-[#ff6b9d]/30 text-white"
+                                ? "bg-white text-[#09090d] font-semibold"
                                 : "bg-white/5 text-slate-400"
                             }`}
                           >
@@ -1504,7 +1504,7 @@ export function SakuraPlayer({
                             onClick={() => onChangeSubtitlePosition(pos.id)}
                             className={`px-2 py-0.5 rounded-lg text-[10px] cursor-pointer ${
                               subtitlePosition === pos.id
-                                ? "bg-[#ff6b9d]/30 text-white"
+                                ? "bg-white text-[#09090d] font-semibold"
                                 : "bg-white/5 text-slate-400"
                             }`}
                           >
@@ -1535,7 +1535,7 @@ export function SakuraPlayer({
                     >
                       <span>{rate}x</span>
                       {playbackRate === rate && (
-                        <Check className="h-3.5 w-3.5 text-[#ff6b9d]" />
+                        <Check className="h-3.5 w-3.5 text-white" />
                       )}
                     </button>
                   ))}
@@ -1556,7 +1556,7 @@ export function SakuraPlayer({
                       >
                         <span>Auto</span>
                         {activeHlsLevel === -1 && (
-                          <Check className="h-3.5 w-3.5 text-[#ff6b9d]" />
+                          <Check className="h-3.5 w-3.5 text-white" />
                         )}
                       </button>
                       {hlsLevels.map((lvl) => (
@@ -1568,7 +1568,7 @@ export function SakuraPlayer({
                         >
                           <span>{lvl.label}</span>
                           {activeHlsLevel === lvl.index && (
-                            <Check className="h-3.5 w-3.5 text-[#ff6b9d]" />
+                            <Check className="h-3.5 w-3.5 text-white" />
                           )}
                         </button>
                       ))}
@@ -1596,7 +1596,7 @@ export function SakuraPlayer({
                               {src.quality ? ` • ${src.quality}` : ""}
                             </span>
                             {idx === activeSourceIndex && (
-                              <Check className="h-3.5 w-3.5 text-[#ff6b9d] shrink-0" />
+                              <Check className="h-3.5 w-3.5 text-white shrink-0" />
                             )}
                           </button>
                         ))}
@@ -1652,7 +1652,7 @@ export function SakuraPlayer({
                 className="flex items-center justify-between p-2 rounded-xl bg-white/[0.04] border border-white/[0.07]"
               >
                 <span className="text-slate-300">{desc}</span>
-                <kbd className="px-2 py-0.5 rounded-md bg-white/10 font-mono text-[11px] text-[#ff6b9d]">
+                <kbd className="px-2 py-0.5 rounded-md bg-white/10 font-mono text-[11px] text-white">
                   {key}
                 </kbd>
               </div>

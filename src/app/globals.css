@@ -3,54 +3,60 @@
 :root {
   color-scheme: light dark;
 
-  /* Raw Sakura Daylight (light) & Sakura Midnight (dark) values */
-  --bg-canvas-light: #f8f3fb;
-  --bg-canvas-dark: #07070d;
+  /* Raw Daylight (light) & BoredFlix Obsidian (dark) values */
+  --bg-canvas-light: #f4f4f6;
+  --bg-canvas-dark: #09090d;
 
-  --text-primary-light: #16172c;
-  --text-primary-dark: #f8fafc;
-  --text-100-light: #1e2038;
-  --text-100-dark: #f1f5f9;
-  --text-200-light: #2d304e;
-  --text-200-dark: #e2e8f0;
-  --text-300-light: #434766;
-  --text-300-dark: #cbd5e1;
-  --text-400-light: #5f6585;
-  --text-400-dark: #94a3b8;
+  --text-primary-light: #11131c;
+  --text-primary-dark: #ffffff;
+  --text-100-light: #1a1c28;
+  --text-100-dark: #f4f4f5;
+  --text-200-light: #2b2f40;
+  --text-200-dark: #e4e4e7;
+  --text-300-light: #44485c;
+  --text-300-dark: #a1a1aa;
+  --text-400-light: #64697d;
+  --text-400-dark: #8e8e98;
 
-  --glass-bg-light: rgba(255, 255, 255, 0.72);
-  --glass-bg-dark: rgba(15, 16, 28, 0.58);
-  --glass-bg-strong-light: rgba(255, 255, 255, 0.88);
-  --glass-bg-strong-dark: rgba(14, 15, 26, 0.78);
-  --glass-card-bg-light: rgba(255, 255, 255, 0.65);
-  --glass-card-bg-dark: rgba(18, 19, 34, 0.52);
-  --glass-pill-bg-light: rgba(255, 255, 255, 0.75);
-  --glass-pill-bg-dark: rgba(255, 255, 255, 0.06);
-  --glass-nav-bg-light: rgba(255, 255, 255, 0.8);
-  --glass-nav-bg-dark: rgba(10, 11, 20, 0.68);
+  --glass-bg-light: rgba(255, 255, 255, 0.78);
+  --glass-bg-dark: rgba(16, 16, 20, 0.68);
+  --glass-bg-strong-light: rgba(255, 255, 255, 0.92);
+  --glass-bg-strong-dark: rgba(14, 14, 18, 0.88);
+  --glass-card-bg-light: rgba(255, 255, 255, 0.72);
+  --glass-card-bg-dark: rgba(255, 255, 255, 0.04);
+  --glass-pill-bg-light: rgba(255, 255, 255, 0.82);
+  --glass-pill-bg-dark: rgba(255, 255, 255, 0.08);
+  --glass-nav-bg-light: rgba(255, 255, 255, 0.86);
+  --glass-nav-bg-dark: rgba(10, 10, 14, 0.65);
 
-  --glass-border-light: rgba(130, 95, 165, 0.18);
+  --glass-border-light: rgba(17, 19, 28, 0.12);
   --glass-border-dark: rgba(255, 255, 255, 0.1);
-  --glass-specular-light: rgba(255, 255, 255, 0.92);
-  --glass-specular-dark: rgba(255, 255, 255, 0.12);
-  --glass-shadow-light: rgba(75, 45, 110, 0.12);
-  --glass-shadow-dark: rgba(0, 0, 0, 0.68);
+  --glass-specular-light: rgba(255, 255, 255, 0.95);
+  --glass-specular-dark: rgba(255, 255, 255, 0.08);
+  --glass-shadow-light: rgba(17, 19, 28, 0.1);
+  --glass-shadow-dark: rgba(0, 0, 0, 0.55);
 
-  --surface-subtle-light: rgba(130, 95, 165, 0.08);
+  --surface-subtle-light: rgba(17, 19, 28, 0.06);
   --surface-subtle-dark: rgba(255, 255, 255, 0.05);
-  --surface-hover-light: rgba(130, 95, 165, 0.14);
-  --surface-hover-dark: rgba(255, 255, 255, 0.1);
+  --surface-hover-light: rgba(17, 19, 28, 0.12);
+  --surface-hover-dark: rgba(255, 255, 255, 0.12);
   --select-bg-light: #ffffff;
-  --select-bg-dark: #101120;
-  --footer-bg-light: rgba(255, 255, 255, 0.55);
-  --footer-bg-dark: rgba(0, 0, 0, 0.25);
+  --select-bg-dark: #121218;
+  --footer-bg-light: rgba(255, 255, 255, 0.6);
+  --footer-bg-dark: rgba(9, 9, 13, 0.6);
 
-  --sakura: #ff6b9d;
-  --sakura-soft: #f472b6;
-  --lavender: #a78bfa;
+  --sakura: #ffffff;
+  --sakura-soft: #e4e4e7;
+  --lavender: #d4d4d8;
   --cyan-glow: #38bdf8;
-  --sakura-ink-light: #db2777;
-  --sakura-ink-dark: #ff6b9d;
+  --sakura-ink-light: #11131c;
+  --sakura-ink-dark: #ffffff;
+  --cta-bg-light: #11131c;
+  --cta-bg-dark: #ffffff;
+  --cta-text-light: #ffffff;
+  --cta-text-dark: #09090d;
+  --bf-rank-stroke-light: rgba(17, 19, 28, 0.35);
+  --bf-rank-stroke-dark: rgba(255, 255, 255, 0.34);
 
   /* Default fallback tokens for browsers without light-dark() */
   --bg-obsidian: var(--bg-canvas-light);
@@ -65,7 +71,7 @@
   --glass-pill-bg: var(--glass-pill-bg-light);
   --glass-nav-bg: var(--glass-nav-bg-light);
   --glass-border: var(--glass-border-light);
-  --glass-border-hover: rgba(255, 107, 157, 0.48);
+  --glass-border-hover: rgba(255, 255, 255, 0.35);
   --glass-specular: var(--glass-specular-light);
   --glass-shadow: var(--glass-shadow-light);
   --surface-subtle: var(--surface-subtle-light);
@@ -73,6 +79,9 @@
   --select-bg: var(--select-bg-light);
   --footer-bg: var(--footer-bg-light);
   --sakura-ink: var(--sakura-ink-light);
+  --cta-bg: var(--cta-bg-light);
+  --cta-text: var(--cta-text-light);
+  --bf-rank-stroke: var(--bf-rank-stroke-light);
 
   @media (prefers-color-scheme: dark) {
     --bg-obsidian: var(--bg-canvas-dark);
@@ -94,6 +103,9 @@
     --select-bg: var(--select-bg-dark);
     --footer-bg: var(--footer-bg-dark);
     --sakura-ink: var(--sakura-ink-dark);
+    --cta-bg: var(--cta-bg-dark);
+    --cta-text: var(--cta-text-dark);
+    --bf-rank-stroke: var(--bf-rank-stroke-dark);
   }
 
   /* Modern adaptive tokens via light-dark() */
@@ -117,8 +129,11 @@
     --select-bg: light-dark(var(--select-bg-light), var(--select-bg-dark));
     --footer-bg: light-dark(var(--footer-bg-light), var(--footer-bg-dark));
     --sakura-ink: light-dark(var(--sakura-ink-light), var(--sakura-ink-dark));
-    --scrollbar-track: light-dark(#efe7f4, #0d0e1a);
-    --scrollbar-thumb: light-dark(rgba(219, 39, 119, 0.35), rgba(255, 107, 157, 0.38));
+    --cta-bg: light-dark(var(--cta-bg-light), var(--cta-bg-dark));
+    --cta-text: light-dark(var(--cta-text-light), var(--cta-text-dark));
+    --bf-rank-stroke: light-dark(var(--bf-rank-stroke-light), var(--bf-rank-stroke-dark));
+    --scrollbar-track: light-dark(#ececef, #09090d);
+    --scrollbar-thumb: light-dark(rgba(17, 19, 28, 0.25), rgba(255, 255, 255, 0.24));
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
 
@@ -168,8 +183,7 @@ h1, h2, h3, h4, .font-display {
 }
 
 /* Subtrees rendered over dark photography/video keep dark contrast regardless of page theme */
-.keep-dark,
-.sakura-gradient-btn {
+.keep-dark {
   color-scheme: dark;
   --text-primary: #f8fafc;
   --text-100: #f1f5f9;
@@ -183,7 +197,9 @@ h1, h2, h3, h4, .font-display {
   --glass-specular: rgba(255, 255, 255, 0.14);
   --surface-subtle: rgba(255, 255, 255, 0.08);
   --surface-hover: rgba(255, 255, 255, 0.14);
-  --sakura-ink: #ff6b9d;
+  --sakura-ink: #ffffff;
+  --cta-bg: #ffffff;
+  --cta-text: #09090d;
 }
 
 /* Adaptive utility tokens so existing components render cleanly in both Sakura Daylight and Midnight */
@@ -302,46 +318,67 @@ h1, h2, h3, h4, .font-display {
   border-color: var(--glass-border-hover);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
-    0 16px 36px -10px rgba(255, 107, 157, 0.22),
-    0 14px 32px -12px var(--glass-shadow);
+    0 18px 36px -12px var(--glass-shadow);
 }
 
 .glass-pill {
   background: var(--glass-pill-bg);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-specular);
 }
 
 .glass-nav {
   background: var(--glass-nav-bg);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    inset 0 1px 0 var(--glass-specular),
-    0 16px 40px -12px var(--glass-shadow);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.38);
 }
 
 .sakura-gradient-btn {
-  background: linear-gradient(135deg, #ff6b9d 0%, #c084fc 100%);
-  color: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 8px 24px -6px rgba(255, 107, 157, 0.52);
-  transition: filter 160ms ease-out, scale 150ms ease-out, box-shadow 160ms ease-out;
+  background: var(--cta-bg);
+  color: var(--cta-text) !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.16);
+  transition: opacity 150ms ease-out, transform 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.bf-pill-active {
+  background: var(--cta-bg);
+  color: var(--cta-text);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
 
 .sakura-gradient-btn:hover {
-  filter: brightness(1.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 12px 30px -6px rgba(255, 107, 157, 0.65);
+  opacity: 0.92;
+  box-shadow: 0 12px 34px rgba(255, 255, 255, 0.22);
 }
 
 .sakura-gradient-btn:active {
-  scale: 0.97;
+  transform: scale(0.97);
+}
+
+/* BoredFlix Hero Left & Bottom Vignette + Outlined Top 10 Rank Numerals */
+.bf-hero-mask {
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.7) 26%, #000 54%),
+    linear-gradient(to top, transparent 0%, #000 32%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.7) 26%, #000 54%),
+    linear-gradient(to top, transparent 0%, #000 32%);
+  mask-composite: intersect;
+}
+
+.bf-rank {
+  font-family: var(--font-display);
+  font-weight: 900;
+  line-height: 0.78;
+  color: var(--bg-obsidian);
+  -webkit-text-stroke: 2.2px var(--bf-rank-stroke);
+  letter-spacing: -0.06em;
+  user-select: none;
 }
 
 /* Native Scroll-Snap Carousel */

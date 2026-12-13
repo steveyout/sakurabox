@@ -566,7 +566,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
             prefetch={false}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl glass-pill text-xs sm:text-sm font-medium text-slate-200 hover:text-white shrink-0"
           >
-            <ArrowLeft className="h-4 w-4 text-[#ff6b9d]" />
+            <ArrowLeft className="h-4 w-4 text-white" />
             Details
           </Link>
           <div className="min-w-0">
@@ -694,7 +694,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
                   type="checkbox"
                   checked={prefs.autoNext}
                   onChange={(e) => updatePrefs({ autoNext: e.target.checked })}
-                  className="accent-[#ff6b9d]"
+                  className="accent-white"
                 />
                 Auto-Next Episode
               </label>
@@ -703,7 +703,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
                   type="checkbox"
                   checked={prefs.autoSkipIntro}
                   onChange={(e) => updatePrefs({ autoSkipIntro: e.target.checked })}
-                  className="accent-[#ff6b9d]"
+                  className="accent-white"
                 />
                 Auto-Skip Intro
               </label>
@@ -712,7 +712,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
                   type="checkbox"
                   checked={prefs.autoSkipOutro}
                   onChange={(e) => updatePrefs({ autoSkipOutro: e.target.checked })}
-                  className="accent-[#ff6b9d]"
+                  className="accent-white"
                 />
                 Auto-Skip Outro
               </label>
@@ -721,9 +721,9 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
                   type="checkbox"
                   checked={prefs.ambientMode}
                   onChange={(e) => updatePrefs({ ambientMode: e.target.checked })}
-                  className="accent-[#ff6b9d]"
+                  className="accent-white"
                 />
-                <Sparkles className="h-3.5 w-3.5 text-[#ff6b9d]" />
+                <Sparkles className="h-3.5 w-3.5 text-white" />
                 Ambient Cinema Glow
               </label>
               {authenticated && (
@@ -732,7 +732,7 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
                     type="checkbox"
                     checked={prefs.anilistAutoSync}
                     onChange={(e) => updatePrefs({ anilistAutoSync: e.target.checked })}
-                    className="accent-[#ff6b9d]"
+                    className="accent-white"
                   />
                   AniList Auto-Sync
                 </label>
@@ -745,20 +745,20 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
               )}
             </div>
             <span className="text-slate-400">
-              Press <kbd className="px-1.5 py-0.5 rounded bg-white/10 font-mono text-[#ff6b9d]">?</kbd> for keyboard shortcuts
+              Press <kbd className="px-1.5 py-0.5 rounded bg-white/10 font-mono text-white">?</kbd> for keyboard shortcuts
             </span>
           </div>
         </div>
 
         {/* Episode Sidebar */}
-        <aside className="glass-panel rounded-3xl p-3.5 sm:p-4 flex flex-col max-h-[480px] xl:max-h-[720px]">
-          {/* Miruro-style Episode Toolbar */}
+        <aside className="glass-panel rounded-2xl p-3.5 sm:p-4 flex flex-col max-h-[480px] xl:max-h-[720px]">
+          {/* Episode Toolbar */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 mb-3">
             <select
               aria-label="Episode range"
               value={selectedChunk}
               onChange={(e) => setSelectedChunk(Number(e.target.value))}
-              className="px-2.5 py-2 rounded-xl bg-[#101120] border border-white/10 text-xs font-medium text-slate-100 focus:border-[#ff6b9d]/50 focus:outline-none shrink-0 cursor-pointer"
+              className="px-2.5 py-2 rounded-full bg-[var(--select-bg)] border border-white/10 text-xs font-medium text-slate-100 focus:border-[var(--glass-border-hover)] focus:outline-none shrink-0 cursor-pointer"
             >
               {epChunks.map((chunk, idx) => (
                 <option key={chunk.label} value={idx}>
@@ -768,14 +768,14 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
             </select>
 
             <div className="relative flex-1 min-w-[130px]">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#ff6b9d]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="search"
                 value={epFilter}
                 onChange={(e) => setEpFilter(e.target.value)}
                 placeholder="Filter episodes..."
                 aria-label="Filter episodes"
-                className="w-full pl-8 pr-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder:text-slate-400 focus:border-[#ff6b9d]/50 focus:outline-none"
+                className="w-full pl-8 pr-2.5 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs text-white placeholder:text-slate-400 focus:border-white/35 focus:outline-none"
               />
             </div>
 
@@ -784,10 +784,10 @@ export function WatchClient({ anime, episode }: WatchClientProps) {
               onClick={() => setHideSpoilers((s) => !s)}
               title={hideSpoilers ? "Show episode spoilers" : "Blur unwatched spoilers"}
               aria-label={hideSpoilers ? "Show episode spoilers" : "Blur unwatched spoilers"}
-              className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+              className={`p-2 rounded-full border transition-colors cursor-pointer shrink-0 ${
                 hideSpoilers
-                  ? "bg-[#ff6b9d]/20 border-[#ff6b9d]/50 text-[#ff6b9d]"
-                  : "bg-white/[0.05] border-white/10 text-slate-300 hover:text-white"
+                  ? "bg-white text-[#09090d] border-white"
+                  : "bg-white/[0.06] border-white/10 text-slate-300 hover:text-white"
               }`}
             >
               {hideSpoilers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

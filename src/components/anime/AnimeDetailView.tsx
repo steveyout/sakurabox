@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Bookmark,
   Calendar,
   Check,
   Clock,
@@ -14,6 +13,7 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   Play,
+  Plus,
   RefreshCw,
   Search,
   Star,
@@ -66,6 +66,7 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
   const [epViewMode, setEpViewMode] = useState<"detailed" | "compact">("detailed");
   const [hideSpoilers, setHideSpoilers] = useState(false);
   const [hideFillers, setHideFillers] = useState(false);
+  const [expandedSynopsis, setExpandedSynopsis] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,120 +167,97 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
 
   return (
     <div className="space-y-12">
-      {/* Banner Header */}
-      <section className="relative pt-24 sm:pt-32 pb-8 overflow-hidden">
-        <div className="absolute inset-0 -z-10">
-          <img
-            src={anime.bannerImage || cover}
-            alt=""
-            className="h-full w-full object-cover opacity-35 blur-sm scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#07070d]/70 via-[#07070d]/85 to-[#07070d]" />
+      {/* BoredFlix-style Full-Bleed Detail Hero */}
+      <section className="keep-dark relative isolate pt-28 sm:pt-36 pb-12 overflow-hidden bg-[#09090d]">
+        <div className="absolute inset-0 -z-10 pointer-events-none">
+          <div className="h-full w-full md:w-[82%] md:ml-auto bf-hero-mask">
+            <img
+              src={anime.bannerImage || cover}
+              alt=""
+              className={`h-full w-full object-cover object-[center_22%] ${
+                anime.bannerImage ? "opacity-85" : "opacity-45 blur-md scale-105"
+              }`}
+            />
+          </div>
+          <div className="absolute inset-0 bg-gradient-to-r from-[#09090d] via-[#09090d]/70 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#09090d] via-[#09090d]/45 to-black/30" />
         </div>
 
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="glass-panel-strong rounded-3xl p-5 sm:p-8 flex flex-col md:flex-row gap-6 sm:gap-8">
-            {/* Poster */}
-            <div className="w-44 sm:w-56 shrink-0 mx-auto md:mx-0">
-              <div className="aspect-[3/4.3] rounded-2xl overflow-hidden border border-white/15 shadow-2xl">
-                <img
-                  src={cover}
-                  alt={title}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            </div>
-
-            {/* Metadata & Actions */}
-            <div className="flex-1 min-w-0 space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-                <span className="px-2.5 py-1 rounded-full bg-[#ff6b9d]/20 border border-[#ff6b9d]/40 text-[#ff6b9d]">
-                  {formatFormat(anime.format)}
-                </span>
-                <span className="px-2.5 py-1 rounded-full glass-pill text-slate-200">
-                  {formatStatus(anime.status)}
-                </span>
-                {anime.season && anime.seasonYear && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full glass-pill text-slate-300">
-                    <Calendar className="h-3.5 w-3.5 text-[#a78bfa]" />
-                    {anime.season.charAt(0) + anime.season.slice(1).toLowerCase()} {anime.seasonYear}
-                  </span>
-                )}
-                {anime.averageScore && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full glass-pill text-amber-300">
-                    <Star className="h-3.5 w-3.5 fill-amber-300" />
-                    {(anime.averageScore / 10).toFixed(1)} / 10
-                  </span>
-                )}
-                {anime.duration && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full glass-pill text-slate-300">
-                    <Clock className="h-3.5 w-3.5" />
-                    {anime.duration} min
-                  </span>
-                )}
-              </div>
-
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 lg:gap-12">
+            {/* Left Main Info */}
+            <div className="flex-1 min-w-0 max-w-2xl space-y-4">
               <div>
-                <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+                <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.06] drop-shadow-2xl">
                   {title}
                 </h1>
                 {anime.title.romaji && anime.title.romaji !== title && (
-                  <p className="mt-1 text-sm text-slate-400">
+                  <p className="mt-1 text-sm text-white/60">
                     {anime.title.romaji}
                   </p>
                 )}
               </div>
 
-              {anime.nextAiringEpisode && (
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs font-medium text-emerald-300">
-                  <Tv className="h-3.5 w-3.5" />
-                  Episode {anime.nextAiringEpisode.episode} airs in{" "}
-                  {formatCountdown(anime.nextAiringEpisode.timeUntilAiring)}
+              {anime.genres.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm font-medium text-white/80">
+                  {anime.genres.map((g, idx) => (
+                    <React.Fragment key={g}>
+                      {idx > 0 && <span className="text-white/30">·</span>}
+                      <Link
+                        href={`/browse?genre=${encodeURIComponent(g)}`}
+                        prefetch={false}
+                        className="hover:text-white transition-colors"
+                      >
+                        {g}
+                      </Link>
+                    </React.Fragment>
+                  ))}
                 </div>
               )}
 
-              <p className="text-sm sm:text-base text-slate-300 leading-relaxed whitespace-pre-line">
-                {synopsis || "No synopsis available."}
-              </p>
-
-              {/* Genres & Studios */}
-              <div className="flex flex-wrap items-center gap-2">
-                {anime.genres.map((g) => (
-                  <Link
-                    key={g}
-                    href={`/browse?genre=${encodeURIComponent(g)}`}
-                    prefetch={false}
-                    className="px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-slate-200 hover:border-[#ff6b9d]/50 transition-colors"
-                  >
-                    {g}
-                  </Link>
-                ))}
-                {studios.length > 0 && (
-                  <span className="text-xs text-slate-400 ml-1">
-                    Studio: <strong className="text-slate-200">{studios.join(", ")}</strong>
-                  </span>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="pt-2 flex flex-wrap items-center gap-3">
+              {/* Action Pills Row */}
+              <div className="pt-1 flex flex-wrap items-center gap-2.5">
                 <Link
                   href={`/watch/${anime.id}/${startEp}`}
                   prefetch={false}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl sakura-gradient-btn text-sm font-semibold text-white"
+                  className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-white text-[#09090d] text-sm font-semibold shadow-[0_8px_30px_rgba(255,255,255,0.18)] hover:bg-white/90 transition-all"
                 >
-                  <Play className="h-4 w-4 fill-white" />
-                  {resumeItem ? `Continue Episode ${startEp}` : "Watch Episode 1"}
+                  <Play className="h-4 w-4 fill-[#09090d]" />
+                  {resumeItem ? `Continue Ep ${startEp}` : "Play"}
                 </Link>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    bookmarked
+                      ? removeBookmark(anime.id)
+                      : handleLocalStatusChange("PLANNING")
+                  }
+                  aria-label={bookmarked ? "Remove from My List" : "Add to My List"}
+                  title={bookmarked ? "Saved in My List" : "Add to My List"}
+                  className={`h-11 w-11 inline-flex items-center justify-center rounded-full border backdrop-blur-xl transition-colors cursor-pointer ${
+                    bookmarked
+                      ? "bg-white text-[#09090d] border-white"
+                      : "bg-white/10 border-white/15 text-white hover:bg-white/20"
+                  }`}
+                >
+                  {bookmarked ? (
+                    <Check className="h-4 w-4" />
+                  ) : (
+                    <Plus className="h-4.5 w-4.5" />
+                  )}
+                </button>
 
                 {anime.trailer?.id && (
                   <button
                     type="button"
                     onClick={() => setTrailerOpen(true)}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl glass-pill text-sm font-semibold text-white hover:border-[#a78bfa]/60 transition-colors cursor-pointer"
+                    aria-label="Watch trailer"
+                    title="Watch trailer"
+                    className="inline-flex items-center gap-2 h-11 px-4 rounded-full border border-white/15 bg-white/10 backdrop-blur-xl text-xs sm:text-sm font-medium text-white hover:bg-white/20 transition-colors cursor-pointer"
                   >
-                    <Film className="h-4 w-4 text-[#a78bfa]" />
-                    Trailer
+                    <Film className="h-4 w-4" />
+                    <span>Trailer</span>
                   </button>
                 )}
 
@@ -289,95 +267,148 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                   path={`/anime/${anime.id}`}
                 />
 
-                {/* Local Watchlist Status */}
-                <div className="inline-flex items-center gap-1.5 glass-pill rounded-2xl px-3 py-1.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      bookmarked
-                        ? removeBookmark(anime.id)
-                        : handleLocalStatusChange("PLANNING")
-                    }
-                    className={`inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-xl cursor-pointer ${
-                      bookmarked ? "text-[#ff6b9d]" : "text-slate-200 hover:text-white"
-                    }`}
-                  >
-                    {bookmarked ? (
-                      <Check className="h-4 w-4" />
-                    ) : (
-                      <Bookmark className="h-4 w-4" />
-                    )}
-                    {bookmarked ? "Saved" : "Bookmark"}
-                  </button>
-                  <select
-                    aria-label="Local watchlist status"
-                    value={bookmark?.status || ""}
-                    onChange={(e) => {
-                      const val = e.target.value as LocalWatchStatus;
-                      if (val) handleLocalStatusChange(val);
-                    }}
-                    className="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer"
-                  >
-                    <option value="" className="bg-[#0e0f1c]">
-                      Set status...
-                    </option>
-                    <option value="WATCHING" className="bg-[#0e0f1c]">
-                      Watching
-                    </option>
-                    <option value="PLANNING" className="bg-[#0e0f1c]">
-                      Plan to Watch
-                    </option>
-                    <option value="COMPLETED" className="bg-[#0e0f1c]">
-                      Completed
-                    </option>
-                    <option value="PAUSED" className="bg-[#0e0f1c]">
-                      Paused
-                    </option>
-                    <option value="DROPPED" className="bg-[#0e0f1c]">
-                      Dropped
-                    </option>
-                  </select>
-                </div>
+                <select
+                  aria-label="Local watchlist status"
+                  value={bookmark?.status || ""}
+                  onChange={(e) => {
+                    const val = e.target.value as LocalWatchStatus;
+                    if (val) handleLocalStatusChange(val);
+                  }}
+                  className="py-2.5 px-3.5 leading-snug rounded-full border border-white/15 bg-white/10 backdrop-blur-xl text-xs font-medium text-white focus:outline-none cursor-pointer"
+                >
+                  <option value="" className="bg-[var(--select-bg)]">
+                    + Watchlist Status
+                  </option>
+                  <option value="WATCHING" className="bg-[var(--select-bg)]">
+                    Watching
+                  </option>
+                  <option value="PLANNING" className="bg-[var(--select-bg)]">
+                    Plan to Watch
+                  </option>
+                  <option value="COMPLETED" className="bg-[var(--select-bg)]">
+                    Completed
+                  </option>
+                  <option value="PAUSED" className="bg-[var(--select-bg)]">
+                    Paused
+                  </option>
+                  <option value="DROPPED" className="bg-[var(--select-bg)]">
+                    Dropped
+                  </option>
+                </select>
+              </div>
 
-                {/* AniList Account Sync */}
-                {authenticated && (
-                  <div className="inline-flex items-center gap-2 glass-pill rounded-2xl px-3.5 py-2 border-[#a78bfa]/40">
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 text-[#a78bfa] ${syncing ? "animate-spin" : ""}`}
-                    />
-                    <span className="text-xs text-slate-300">AniList:</span>
-                    <select
-                      aria-label="AniList status"
-                      value={anilistEntry?.status || ""}
-                      disabled={syncing}
-                      onChange={(e) => {
-                        const val = e.target.value as MediaListStatus;
-                        if (val) void handleAniListStatusChange(val);
-                      }}
-                      className="bg-transparent text-xs font-medium text-white focus:outline-none cursor-pointer"
-                    >
-                      <option value="" className="bg-[#0e0f1c]">
-                        Not on list
-                      </option>
-                      <option value="CURRENT" className="bg-[#0e0f1c]">
-                        Watching
-                      </option>
-                      <option value="PLANNING" className="bg-[#0e0f1c]">
-                        Planning
-                      </option>
-                      <option value="COMPLETED" className="bg-[#0e0f1c]">
-                        Completed
-                      </option>
-                      <option value="PAUSED" className="bg-[#0e0f1c]">
-                        Paused
-                      </option>
-                      <option value="DROPPED" className="bg-[#0e0f1c]">
-                        Dropped
-                      </option>
-                    </select>
-                  </div>
+              {/* Inline Stats Line */}
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-semibold text-white/90">
+                {anime.seasonYear && (
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="h-3.5 w-3.5 text-white/65" />
+                    {anime.seasonYear}
+                  </span>
+                )}
+                <span className="px-2 py-0.5 rounded bg-white/12 border border-white/15 text-[11px] font-bold">
+                  {formatFormat(anime.format)}
+                </span>
+                {anime.averageScore && (
+                  <span className="inline-flex items-center gap-1">
+                    <Star className="h-3.5 w-3.5 fill-[#facc15] text-[#facc15]" />
+                    {(anime.averageScore / 10).toFixed(1)}
+                  </span>
+                )}
+                {anime.duration && (
+                  <span className="inline-flex items-center gap-1 text-white/75 font-medium">
+                    <Clock className="h-3.5 w-3.5 text-white/60" />
+                    {anime.duration}m
+                  </span>
                 )}
               </div>
+
+              {studios.length > 0 && (
+                <p className="text-xs text-white/60">
+                  Studio <span className="text-white font-medium">{studios.join(", ")}</span>
+                </p>
+              )}
+
+              {anime.nextAiringEpisode && (
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs font-medium text-emerald-300">
+                  <Tv className="h-3.5 w-3.5" />
+                  Episode {anime.nextAiringEpisode.episode} airs in{" "}
+                  {formatCountdown(anime.nextAiringEpisode.timeUntilAiring)}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <p
+                  className={`text-sm text-white/75 leading-relaxed whitespace-pre-line ${
+                    expandedSynopsis ? "" : "line-clamp-3"
+                  }`}
+                >
+                  {synopsis || "No synopsis available."}
+                </p>
+                {synopsis && synopsis.length > 180 && (
+                  <button
+                    type="button"
+                    onClick={() => setExpandedSynopsis((s) => !s)}
+                    className="text-xs font-semibold text-white hover:underline cursor-pointer"
+                  >
+                    {expandedSynopsis ? "Show less" : "Read more"}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Right BoredFlix Frosted Key-Value Metadata Panel */}
+            <div className="w-full lg:w-[320px] shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-2xl divide-y divide-white/[0.07] text-xs">
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-white/55">Status</span>
+                <span className="font-semibold text-white">{formatStatus(anime.status)}</span>
+              </div>
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-white/55">Format</span>
+                <span className="font-semibold text-white">{formatFormat(anime.format)}</span>
+              </div>
+              {anime.season && anime.seasonYear && (
+                <div className="flex items-center justify-between px-4 py-3">
+                  <span className="text-white/55">Premiered</span>
+                  <span className="font-semibold text-white">
+                    {anime.season.charAt(0) + anime.season.slice(1).toLowerCase()} {anime.seasonYear}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-white/55">Episodes</span>
+                <span className="font-semibold text-white">{totalEpisodes || "TBA"}</span>
+              </div>
+              {anime.duration && (
+                <div className="flex items-center justify-between px-4 py-3">
+                  <span className="text-white/55">Runtime</span>
+                  <span className="font-semibold text-white">{anime.duration} min</span>
+                </div>
+              )}
+              {authenticated && (
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+                  <span className="inline-flex items-center gap-1.5 text-white/55">
+                    <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+                    AniList Sync
+                  </span>
+                  <select
+                    aria-label="AniList status"
+                    value={anilistEntry?.status || ""}
+                    disabled={syncing}
+                    onChange={(e) => {
+                      const val = e.target.value as MediaListStatus;
+                      if (val) void handleAniListStatusChange(val);
+                    }}
+                    className="bg-[var(--select-bg)] border border-white/10 rounded-lg px-2 py-1 text-xs font-medium text-white focus:outline-none cursor-pointer"
+                  >
+                    <option value="">Not on list</option>
+                    <option value="CURRENT">Watching</option>
+                    <option value="PLANNING">Planning</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="PAUSED">Paused</option>
+                    <option value="DROPPED">Dropped</option>
+                  </select>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -385,10 +416,10 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-12">
         {/* Episode Explorer */}
-        <section className="glass-panel rounded-3xl p-5 sm:p-7 space-y-5">
+        <section className="glass-panel rounded-2xl p-5 sm:p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
+              <h2 className="font-display text-lg md:text-[22px] font-semibold tracking-tight text-white">
                 Episodes ({totalEpisodes})
               </h2>
               <p className="text-xs text-slate-400">
@@ -398,14 +429,14 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
 
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
               <div className="relative flex-1 min-w-[140px] sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#ff6b9d]" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/55" />
                 <input
                   type="search"
                   value={epQuery}
                   onChange={(e) => setEpQuery(e.target.value)}
                   placeholder="Filter episode # or title..."
                   aria-label="Filter episodes"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:border-[#ff6b9d]/50 focus:outline-none"
+                  className="w-full pl-9 pr-3 py-2 rounded-full bg-white/[0.06] border border-white/10 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:border-white/35 focus:outline-none"
                 />
               </div>
 
@@ -415,7 +446,7 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                   onClick={() => setHideFillers((f) => !f)}
                   title={hideFillers ? "Show filler episodes" : "Hide filler episodes"}
                   aria-label={hideFillers ? "Show filler episodes" : "Hide filler episodes"}
-                  className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                  className={`p-2 rounded-full border transition-colors cursor-pointer shrink-0 ${
                     hideFillers
                       ? "bg-amber-500/20 border-amber-400/50 text-amber-300"
                       : "glass-pill text-slate-300 hover:text-white"
@@ -430,9 +461,9 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                 onClick={() => setHideSpoilers((s) => !s)}
                 title={hideSpoilers ? "Show episode spoilers" : "Blur unwatched spoilers"}
                 aria-label={hideSpoilers ? "Show episode spoilers" : "Blur unwatched spoilers"}
-                className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                className={`p-2 rounded-full border transition-colors cursor-pointer shrink-0 ${
                   hideSpoilers
-                    ? "bg-[#ff6b9d]/20 border-[#ff6b9d]/50 text-[#ff6b9d]"
+                    ? "bg-white text-[#09090d] border-white"
                     : "glass-pill text-slate-300 hover:text-white"
                 }`}
               >
@@ -454,7 +485,7 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                     ? "Switch to compact grid"
                     : "Switch to detailed cards"
                 }
-                className="p-2 rounded-xl glass-pill text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
+                className="p-2 rounded-full glass-pill text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
               >
                 {epViewMode === "detailed" ? (
                   <LayoutGrid className="h-4 w-4" />
@@ -472,9 +503,9 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                   key={chunk.label}
                   type="button"
                   onClick={() => setChunkIndex(i)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                     i === chunkIndex
-                      ? "bg-[#ff6b9d]/25 border border-[#ff6b9d]/50 text-white"
+                      ? "bg-white text-[#09090d]"
                       : "glass-pill text-slate-300 hover:text-white"
                   }`}
                 >
@@ -527,52 +558,36 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
           )}
         </section>
 
-        {/* Characters */}
+        {/* Circular Cast Rail (BoredFlix style) */}
         {anime.characters?.edges?.length > 0 && (
           <section className="space-y-4">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
-              <span className="h-5 w-1 rounded-full bg-gradient-to-b from-[#ff6b9d] to-[#a78bfa]" />
-              Characters &amp; Voice Cast
+            <h2 className="font-display text-lg md:text-[22px] font-semibold tracking-tight text-white">
+              Cast
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {anime.characters.edges.slice(0, 9).map((edge) => {
+            <div className="carousel-track gap-4 sm:gap-6">
+              {anime.characters.edges.slice(0, 12).map((edge) => {
                 const va = edge.voiceActors?.[0];
                 return (
                   <div
                     key={edge.id}
-                    className="glass-card rounded-2xl p-3 flex items-center justify-between gap-3"
+                    className="w-24 sm:w-28 shrink-0 text-center space-y-2"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-white/[0.04] ring-1 ring-white/15 mx-auto">
                       <img
                         src={edge.node.image?.medium || "/placeholder-poster.svg"}
                         alt={edge.node.name.full}
-                        className="h-14 w-11 rounded-xl object-cover shrink-0"
+                        loading="lazy"
+                        className="h-full w-full object-cover"
                       />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-white truncate">
-                          {edge.node.name.full}
-                        </p>
-                        <p className="text-xs text-slate-400 capitalize">
-                          {edge.role.toLowerCase()}
-                        </p>
-                      </div>
                     </div>
-
-                    {va && (
-                      <div className="flex items-center gap-2.5 text-right min-w-0">
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-slate-200 truncate">
-                            {va.name.full}
-                          </p>
-                          <p className="text-[11px] text-slate-400">Japanese</p>
-                        </div>
-                        <img
-                          src={va.image?.medium || "/placeholder-poster.svg"}
-                          alt={va.name.full}
-                          className="h-12 w-10 rounded-xl object-cover shrink-0"
-                        />
-                      </div>
-                    )}
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-semibold text-white line-clamp-1">
+                        {edge.node.name.full}
+                      </p>
+                      <p className="text-[11px] text-slate-400 line-clamp-1 capitalize">
+                        {va ? va.name.full : edge.role.toLowerCase()}
+                      </p>
+                    </div>
                   </div>
                 );
               })}
@@ -583,11 +598,10 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
         {/* Relations */}
         {anime.relations?.edges?.length > 0 && (
           <section className="space-y-4">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
-              <span className="h-5 w-1 rounded-full bg-gradient-to-b from-[#ff6b9d] to-[#a78bfa]" />
+            <h2 className="font-display text-lg md:text-[22px] font-semibold tracking-tight text-white">
               Related Works
             </h2>
-            <div className="carousel-track">
+            <div className="carousel-track gap-3">
               {anime.relations.edges
                 .filter((r) => r.node && !r.node.isAdult && r.node.format)
                 .slice(0, 12)
@@ -596,20 +610,20 @@ export function AnimeDetailView({ anime }: AnimeDetailViewProps) {
                     key={`${rel.node.id}-${idx}`}
                     href={`/anime/${rel.node.id}`}
                     prefetch={false}
-                    className="w-[155px] shrink-0 flex flex-col glass-card rounded-2xl overflow-hidden group"
+                    className="w-[136px] sm:w-[162px] shrink-0 flex flex-col group"
                   >
-                    <div className="relative aspect-[3/4.2] bg-slate-900">
+                    <div className="keep-dark relative aspect-[2/3] rounded-xl overflow-hidden bg-white/[0.04] ring-1 ring-white/10 group-hover:ring-white/30 transition-all">
                       <img
                         src={getBestCover(rel.node)}
                         alt={getDisplayTitle(rel.node.title)}
                         className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-black/70 backdrop-blur-md text-[10px] font-semibold uppercase text-[#ff6b9d]">
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 backdrop-blur-md text-[10px] font-semibold uppercase text-white">
                         {rel.relationType.replace(/_/g, " ")}
                       </span>
                     </div>
-                    <div className="p-2.5 flex-1 flex flex-col justify-between">
-                      <p className="text-xs font-semibold text-white line-clamp-2 min-h-[2rem] group-hover:text-[#ff6b9d] transition-colors">
+                    <div className="pt-2 flex-1 flex flex-col justify-between">
+                      <p className="text-xs font-semibold text-white line-clamp-2 min-h-[2rem] group-hover:text-white/80 transition-colors">
                         {getDisplayTitle(rel.node.title)}
                       </p>
                     </div>

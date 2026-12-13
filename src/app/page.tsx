@@ -38,43 +38,45 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-8">
       <HeroCarousel items={homeData.trending} />
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-12">
+      <div className="relative z-10 -mt-10 mx-auto max-w-7xl px-4 sm:px-6 space-y-10">
         <ContinueWatchingRail />
 
         <AnimeCarousel
-          title="Trending Now"
-          subtitle="What anime fans are watching right now"
-          items={homeData.trending}
+          title="Top 10 Today"
+          items={homeData.trending.slice(0, 10)}
           viewAllHref="/browse?sort=TRENDING_DESC"
+          ranked
         />
 
         <AnimeCarousel
           title={`Airing — ${formatSeasonLabel(homeData.currentSeason.season, homeData.currentSeason.year)}`}
-          subtitle="Top seasonal simulcasts"
           items={homeData.season}
           viewAllHref={`/browse?season=${homeData.currentSeason.season}&year=${homeData.currentSeason.year}`}
         />
 
         <AnimeCarousel
+          title="Trending Series"
+          items={homeData.trending}
+          viewAllHref="/browse?sort=TRENDING_DESC"
+        />
+
+        <AnimeCarousel
           title="All-Time Popular"
-          subtitle="Essential anime beloved across the community"
           items={homeData.popular}
           viewAllHref="/browse?sort=POPULARITY_DESC"
         />
 
         <AnimeCarousel
           title="Top Rated"
-          subtitle="Highest scored series & films on AniList"
           items={homeData.topRated}
           viewAllHref="/browse?sort=SCORE_DESC"
         />
 
         <AnimeCarousel
           title={`Upcoming — ${formatSeasonLabel(homeData.nextSeason.season, homeData.nextSeason.year)}`}
-          subtitle="Anticipated premieres next season"
           items={homeData.upcoming}
           viewAllHref={`/browse?season=${homeData.nextSeason.season}&year=${homeData.nextSeason.year}`}
         />

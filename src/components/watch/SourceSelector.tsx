@@ -31,14 +31,14 @@ export function SourceSelector({
   duration,
 }: SourceSelectorProps) {
   return (
-    <div className="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+    <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Sub / Dub Segmented Toggle */}
+        {/* Sub / Dub Segmented Pill Toggle */}
         <div className="flex items-center gap-3">
           <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
             Audio
           </span>
-          <div className="relative inline-flex rounded-xl bg-white/[0.05] p-1 border border-white/10">
+          <div className="relative inline-flex rounded-full bg-white/[0.06] p-1 border border-white/10">
             {(["sub", "dub"] as const).map((mode) => {
               const active = audio === mode;
               return (
@@ -46,15 +46,15 @@ export function SourceSelector({
                   key={mode}
                   type="button"
                   onClick={() => onChangeAudio(mode)}
-                  className={`relative px-4 py-1.5 rounded-lg text-xs font-semibold uppercase transition-colors cursor-pointer ${
-                    active ? "text-white" : "text-slate-400 hover:text-slate-200"
+                  className={`relative px-4 py-1.5 rounded-full text-xs font-semibold uppercase transition-colors cursor-pointer ${
+                    active ? "text-[var(--cta-text)]" : "text-slate-300 hover:text-[var(--text-primary)]"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="audio-mode-pill"
-                      transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                      className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#ff6b9d] to-[#a78bfa] shadow-md shadow-[#ff6b9d]/30"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-full bf-pill-active"
                     />
                   )}
                   <span className="relative z-10">{mode}</span>
@@ -65,20 +65,20 @@ export function SourceSelector({
         </div>
 
         {/* Status & Refresh */}
-        <div className="flex items-center gap-2.5 text-xs text-slate-400">
+        <div className="flex items-center gap-2 text-xs text-slate-300">
           {activeProviderName && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl glass-pill text-slate-200">
-              <Sparkles className="h-3.5 w-3.5 text-[#ff6b9d]" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full glass-pill text-slate-100">
+              <Sparkles className="h-3.5 w-3.5 text-[var(--sakura-ink)]" />
               {activeProviderName}
               {duration && <span className="text-slate-400">({duration})</span>}
-              {cached && <span className="text-emerald-400">• Cached</span>}
+              {cached && <span className="text-emerald-500">• Cached</span>}
             </span>
           )}
           <button
             type="button"
             disabled={loading}
             onClick={onRefreshStream}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-xs font-medium text-slate-200 hover:text-white hover:border-[#ff6b9d]/50 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full glass-pill text-xs font-medium text-slate-200 hover:text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -89,16 +89,16 @@ export function SourceSelector({
       {/* Providers Row */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 mr-1">
-          <Server className="h-3.5 w-3.5 text-[#a78bfa]" />
+          <Server className="h-3.5 w-3.5 text-slate-300" />
           Servers:
         </span>
         <button
           type="button"
           onClick={() => onSelectProvider("")}
-          className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
             selectedProvider === ""
-              ? "bg-[#ff6b9d]/25 border border-[#ff6b9d]/50 text-white"
-              : "glass-pill text-slate-300 hover:text-white"
+              ? "bf-pill-active"
+              : "glass-pill text-slate-200 hover:text-[var(--text-primary)]"
           }`}
         >
           ⚡ Auto (Fastest)
@@ -110,10 +110,10 @@ export function SourceSelector({
               key={p.id}
               type="button"
               onClick={() => onSelectProvider(p.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                 active
-                  ? "bg-[#ff6b9d]/25 border border-[#ff6b9d]/50 text-white"
-                  : "glass-pill text-slate-300 hover:text-white"
+                  ? "bf-pill-active"
+                  : "glass-pill text-slate-200 hover:text-[var(--text-primary)]"
               }`}
             >
               {p.label || `${p.emoji} ${p.displayName}`}
